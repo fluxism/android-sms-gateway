@@ -53,13 +53,22 @@ class GatewayService(
     fun start(context: Context) {
         if (!settings.enabled) return
 
+        eventsReceiver.start()
+        // On an already paired phone, Firebase registration may remain pending
+        // indefinitely. Restore the existing transport before requesting a refresh.
+        if (settings.shouldUseSse) {
+            try {
+                SSEForegroundService.start(context)
+            } catch (e: IllegalStateException) {
+                // Android may defer foreground services during background startup.
+                android.util.Log.w("GatewayService", "SSE startup deferred", e)
+            }
+        }
         PushService.register(context)
         PullMessagesWorker.start(context)
         WebhooksUpdateWorker.start(context)
         SettingsUpdateWorker.start(context)
         InboxUploadWorker.start(context)
-
-        eventsReceiver.start()
     }
 
     fun stop(context: Context) {
