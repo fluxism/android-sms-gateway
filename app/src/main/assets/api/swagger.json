@@ -3609,7 +3609,13 @@
     },
     "/webhooks": {
       "get": {
-        "description": "Returns list of registered webhooks",
+        "description": "Returns local registrations by default. Cloud registrations are read-only.",
+        "parameters": [{
+          "name": "includeCloud",
+          "in": "query",
+          "description": "List all sources with Basic authentication or an all:any token. X-Webhook-Sources reports all or local.",
+          "schema": { "type": "boolean", "default": false }
+        }],
         "responses": {
           "200": {
             "content": {

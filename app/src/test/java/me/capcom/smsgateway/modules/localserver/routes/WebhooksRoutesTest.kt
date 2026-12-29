@@ -1,6 +1,7 @@
 package me.capcom.smsgateway.modules.localserver.routes
 
 import io.ktor.client.request.basicAuth
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -70,6 +71,34 @@ class WebhooksRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, status)
         assertEquals(null, captured)
         assertTrue("body must describe the error", body?.contains("Unsupported event") == true)
+    }
+
+    @Test
+    fun `cloud listing requires authentication and explicit opt in`() = testApplication {
+        val service = mockk<WebHooksService>()
+        val local = WebHookDTO("local", null, "https://example.com/local", WebHookEvent.SmsSent, EntitySource.Local)
+        val cloud = local.copy(id = "cloud", source = EntitySource.Cloud)
+        every { service.select(EntitySource.Local) } returns listOf(local)
+        every { service.select(null) } returns listOf(local, cloud)
+        application {
+            install(Authentication) {
+                basic("auth-basic") { validate { UserIdPrincipal(it.name) } }
+            }
+            install(ContentNegotiation) { gson() }
+            routing {
+                authenticate("auth-basic") {
+                    route("/webhooks") { WebhooksRoutes(service, mockk()).register(this) }
+                }
+            }
+        }
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/webhooks?includeCloud=true").status)
+        val defaultList = client.get("/webhooks") { basicAuth("sms", "password") }
+        assertEquals("local", defaultList.headers["X-Webhook-Sources"])
+        assertTrue(!defaultList.bodyAsText().contains("Cloud"))
+        val all = client.get("/webhooks?includeCloud=true") { basicAuth("sms", "password") }
+        assertEquals("all", all.headers["X-Webhook-Sources"])
+        val body = all.bodyAsText()
+        assertTrue(body.contains("Local") && body.contains("Cloud"))
     }
 
     private data class Result(

@@ -3,6 +3,7 @@ package me.capcom.smsgateway.modules.localserver.routes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -28,7 +29,12 @@ class WebhooksRoutes(
     private fun Route.webhooksRoutes() {
         get {
             if (!requireScope(AuthScopes.WebhooksList)) return@get
-            call.respond(webHooksService.select(EntitySource.Local))
+            // Opt in explicitly. A local list token must not reveal cloud callback URLs.
+            val includeCloud = call.request.queryParameters["includeCloud"] == "true"
+            if (includeCloud && !requireScope(AuthScopes.AllAny)) return@get
+            val source = if (includeCloud) null else EntitySource.Local
+            call.response.header("X-Webhook-Sources", if (includeCloud) "all" else "local")
+            call.respond(webHooksService.select(source))
         }
         post {
             if (!requireScope(AuthScopes.WebhooksWrite)) return@post
