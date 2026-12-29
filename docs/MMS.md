@@ -13,24 +13,24 @@ This document covers:
 
 ## Contents
 
-- [Requirements](#requirements)
-- [Setup](#setup)
-  - [Grant the default SMS app role](#grant-the-default-sms-app-role)
-- [Sending MMS](#sending-mms)
-  - [API](#api)
-  - [Attachment sources](#attachment-sources)
-  - [Example: send an image](#example-send-an-image)
-  - [Example: send multiple attachments with subject](#example-send-multiple-attachments-with-subject)
-  - [Example: pull attachments from a URL](#example-pull-attachments-from-a-url)
-- [Receiving MMS](#receiving-mms)
-  - [Flow](#flow)
-  - [Webhook: `mms:received`](#webhook-mmsreceived)
-  - [Webhook: `mms:downloaded`](#webhook-mmsdownloaded)
-  - [Fetching attachment bytes](#fetching-attachment-bytes)
-- [Inbox API](#inbox-api)
-- [Cloud mode](#cloud-mode)
-- [Limits and carrier behavior](#limits-and-carrier-behavior)
-- [Troubleshooting](#troubleshooting)
+- [MMS support](#mms-support)
+  - [Contents](#contents)
+  - [Requirements](#requirements)
+  - [Setup](#setup)
+    - [Grant the default SMS app role](#grant-the-default-sms-app-role)
+  - [Sending MMS](#sending-mms)
+    - [API](#api)
+    - [Attachment sources](#attachment-sources)
+    - [Example: send an image](#example-send-an-image)
+  - [Receiving MMS](#receiving-mms)
+    - [Flow](#flow)
+    - [Webhook: `mms:received`](#webhook-mmsreceived)
+    - [Webhook: `mms:downloaded`](#webhook-mmsdownloaded)
+    - [Fetching attachment bytes](#fetching-attachment-bytes)
+  - [Inbox API](#inbox-api)
+  - [Cloud mode](#cloud-mode)
+  - [Limits and carrier behavior](#limits-and-carrier-behavior)
+  - [Troubleshooting](#troubleshooting)
 
 ## Requirements
 
@@ -83,10 +83,6 @@ content field, `mmsMessage`. Exactly one of `textMessage`, `dataMessage`,
         "contentType": "image/jpeg",
         "name": "photo.jpg",
         "data": "<base64-encoded bytes>"
-      },
-      {
-        "contentType": "audio/amr",
-        "url": "https://media.example.com/clip.amr"
       }
     ]
   },
@@ -98,16 +94,16 @@ content field, `mmsMessage`. Exactly one of `textMessage`, `dataMessage`,
 
 Field reference:
 
-| Field | Type | Required | Notes |
-| --- | --- | --- | --- |
-| `phoneNumbers` | `string[]` | yes | Recipient MSISDNs. E.164 format strongly recommended. |
-| `mmsMessage.subject` | `string` | no | Optional MMS subject. |
-| `mmsMessage.text` | `string` | no | Optional text/plain body part. Can coexist with attachments. |
-| `mmsMessage.attachments[]` | `Attachment[]` | conditional | At least one of `text` or `attachments` must be present. |
-| `attachments[].contentType` | `string` | yes | e.g. `image/jpeg`, `image/png`, `audio/amr`, `video/mp4`. |
-| `attachments[].name` | `string` | no | Suggested filename, forwarded as Content-Location + Content-Type `name`. |
-| `attachments[].data` | `string` | one of | Base64-encoded bytes. |
-| `attachments[].url` | `string` | one of | URL the device fetches over HTTP(S) at send time. |
+| Field                       | Type           | Required    | Notes                                                                    |
+| --------------------------- | -------------- | ----------- | ------------------------------------------------------------------------ |
+| `phoneNumbers`              | `string[]`     | yes         | Recipient MSISDNs. E.164 format strongly recommended.                    |
+| `mmsMessage.subject`        | `string`       | no          | Optional MMS subject.                                                    |
+| `mmsMessage.text`           | `string`       | no          | Optional text/plain body part. Can coexist with attachments.             |
+| `mmsMessage.attachments[]`  | `Attachment[]` | conditional | At least one of `text` or `attachments` must be present.                 |
+| `attachments[].contentType` | `string`       | yes         | e.g. `image/jpeg`, `image/png`, `audio/amr`, `video/mp4`.                |
+| `attachments[].name`        | `string`       | no          | Suggested filename, forwarded as Content-Location + Content-Type `name`. |
+| `attachments[].data`        | `string`       | one of      | Base64-encoded bytes.                                                    |
+| `attachments[].url`         | `string`       | one of      | HTTP or HTTPS URL fetched by the device at send time.                    |
 
 Other top-level message fields (`simNumber`, `withDeliveryReport`,
 `priority`, `ttl`/`validUntil`, `isEncrypted`, `id`) behave the same way
@@ -132,14 +128,9 @@ including the stored `mmsMessage` content:
 
 ### Attachment sources
 
-Each attachment provides **exactly one** of `data` or `url`:
-- `data`: inline base64 bytes. Larger payloads bloat the request body — prefer
-  `url` for anything over a few hundred KB.
-- `url`: the device performs an HTTP GET at send time and embeds the
-  response body as the part. Useful for sending media already hosted on
-  your infrastructure without base64 overhead.
-
-If both are provided the request is rejected with `400 Bad Request`.
+Provide exactly one of `data` (inline base64) or `url` per attachment.
+The device downloads URL attachments at send time, so the link must remain
+accessible until the message is processed.
 
 ### Example: send an image
 
@@ -160,37 +151,6 @@ curl -u "<user>:<pass>" -H 'Content-Type: application/json' \
   http://<device_ip>:8080/message
 ```
 
-### Example: send multiple attachments with subject
-
-```sh
-curl -u "<user>:<pass>" -H 'Content-Type: application/json' -d '{
-  "phoneNumbers":["+15551234567"],
-  "mmsMessage":{
-    "subject":"Weekly report",
-    "text":"See attached.",
-    "attachments":[
-      {"contentType":"image/png","url":"https://cdn.example.com/chart.png"},
-      {"contentType":"application/pdf","url":"https://cdn.example.com/report.pdf"}
-    ]
-  }
-}' http://<device_ip>:8080/message
-```
-
-### Example: pull attachments from a URL
-
-```sh
-curl -u "<user>:<pass>" -H 'Content-Type: application/json' -d '{
-  "phoneNumbers":["+15551234567"],
-  "mmsMessage":{
-    "attachments":[{
-      "contentType":"video/mp4",
-      "name":"intro.mp4",
-      "url":"https://cdn.example.com/intro.mp4"
-    }]
-  }
-}' http://<device_ip>:8080/message
-```
-
 ## Receiving MMS
 
 ### Flow
@@ -203,11 +163,10 @@ curl -u "<user>:<pass>" -H 'Content-Type: application/json' -d '{
    carrier's MMSC over the dedicated MMS APN.
 3. Once the PDU is downloaded and parsed, the gateway:
    - Saves each non-SMIL attachment to private storage under
-     `<appData>/files/mms-in/<messageId>/<partId>-<name>`.
+     `<appData>/files/mms-in/<sha256(inbox message id)>/<partId>`.
    - Inserts an `incoming_messages` row (type `MMS_DOWNLOADED`).
-   - Emits the `mms:downloaded` webhook carrying part metadata, inline
-     base64 bytes, and a relative URL to fetch the same bytes from the
-     gateway.
+   - Emits the `mms:downloaded` webhook carrying part metadata and, for
+     parts within the inline limit, the base64 bytes.
 
 If the app is *not* the default SMS app, step 2 is handled by whichever
 app is default; once that app writes the message into `content://mms`,
@@ -238,8 +197,10 @@ downloaded.
 ### Webhook: `mms:downloaded`
 
 Fired once the content has been retrieved and stored. Attachments are
-included inline as base64 (`data`) **and** as a URL path on the gateway's
-local HTTP server (`url`) — consumers may use either.
+included inline as base64 (`data`) when they are within the inline limit
+(see [Limits and carrier behavior](#limits-and-carrier-behavior)); larger
+attachments are reported with their metadata only and must be fetched from
+the gateway.
 
 ```json
 {
@@ -257,8 +218,7 @@ local HTTP server (`url`) — consumers may use either.
         "contentType": "image/jpeg",
         "name": "photo.jpg",
         "size": 38421,
-        "data": "<base64>",
-        "url": "/inbox/hex-derived-id/attachments/3"
+        "data": "<base64>"
       }
     ],
     "receivedAt": "2026-04-20T17:31:14.000+00:00"
@@ -278,41 +238,83 @@ curl -u "<user>:<pass>" \
   -o photo.jpg
 ```
 
+`<messageId>` accepts either the `messageId` from the `mms:downloaded`
+payload (the MMS provider id, the same value the cloud inbox upload uses)
+or the message's `id` from `GET /inbox` responses.
+
 `Content-Type` reflects the attachment's MIME type; `Content-Disposition`
 carries the original filename when one was present.
+
+This is also the only way to get the bytes of an attachment that exceeds the
+inline limit: those are stored on the device, but not inlined into the
+webhook payload.
 
 Required auth scope: `inbox:read`.
 
 ## Inbox API
 
-- `GET /inbox?type=MMS_DOWNLOADED` — list received MMS metadata.
-- `GET /inbox/{messageId}` — full message detail, including a list of
-  attachment references:
+`GET /inbox` — list received messages with optional attachment metadata.
+
+Query parameters:
+
+| Parameter            | Type      | Default | Description                                                      |
+|----------------------|-----------|---------|------------------------------------------------------------------|
+| `type`               | `string`  | —       | Filter by message type (`SMS`, `MMS`, `MMS_DOWNLOADED`, etc.).   |
+| `limit`              | `integer` | `50`    | Max results (1–500).                                             |
+| `offset`             | `integer` | `0`     | Result offset for pagination.                                    |
+| `from`               | `string`  | epoch   | ISO-8601 start of date range.                                    |
+| `to`                 | `string`  | now     | ISO-8601 end of date range.                                      |
+| `deviceId`           | `string`  | —       | Must match the device's own ID if provided.                      |
+| `includeAttachments` | `boolean` | `false` | When `true`, includes per-message attachment metadata (partId, name, size, contentType). |
+
+By default attachment metadata is omitted to avoid unnecessary I/O on large
+result sets. Attachments are always available individually via the
+dedicated endpoint below.
+
+Default response (attachments excluded):
 
 ```json
-{
-  "id": "hex-derived-id",
-  "type": "MMS_DOWNLOADED",
-  "sender": "+15550009999",
-  "recipient": "+15551234567",
-  "simNumber": 1,
-  "contentPreview": "Hi! Here's the photo.",
-  "createdAt": "2026-04-20T17:31:14.000+00:00",
-  "attachments": [
-    {
-      "partId": 3,
-      "name": "photo.jpg",
-      "size": 38421,
-      "contentType": "image/jpeg",
-      "url": "/inbox/hex-derived-id/attachments/3"
-    }
-  ]
-}
+[
+  {
+    "id": "hex-derived-id",
+    "type": "MMS_DOWNLOADED",
+    "sender": "+15550009999",
+    "recipient": "+15551234567",
+    "simNumber": 1,
+    "contentPreview": "Hi! Here's the photo.",
+    "createdAt": "2026-04-20T17:31:14.000+00:00",
+    "attachments": []
+  }
+]
+```
+
+Pass `?includeAttachments=true` to include attachment metadata:
+
+```json
+[
+  {
+    "id": "hex-derived-id",
+    "type": "MMS_DOWNLOADED",
+    "sender": "+15550009999",
+    "recipient": "+15551234567",
+    "simNumber": 1,
+    "contentPreview": "Hi! Here's the photo.",
+    "createdAt": "2026-04-20T17:31:14.000+00:00",
+    "attachments": [
+      {
+        "partId": 3,
+        "name": "photo.jpg",
+        "size": 38421,
+        "contentType": "image/jpeg"
+      }
+    ]
+  }
+]
 ```
 
 - `GET /inbox/{messageId}/attachments/{partId}` — raw attachment bytes.
 
-All three are available in both Local and Cloud modes.
+All endpoints are available in both Local and Cloud modes.
 
 ## Cloud mode
 
@@ -324,6 +326,17 @@ are reported back to the cloud identically to SMS.
 
 ## Limits and carrier behavior
 
+- **Inline attachment limit.** A received attachment is inlined (base64) into
+  the `mms:downloaded` webhook payload and into cloud inbox uploads only when
+  it is not larger than the *Max inline attachment size* setting — 1 MiB by
+  default, `0` disables inlining completely. Change it in
+  *Settings → Inbox*, or through the API:
+  `PATCH /settings {"receiver":{"mms_max_inline_attachment_bytes":1048576}}`
+  (scope `settings:write`; the value is the maximum **raw** size of a part,
+  the inlined base64 is about 4/3 of it). Larger attachments are stored on
+  the device, reported with their metadata only, and must be fetched with
+  `GET /inbox/<messageId>/attachments/<partId>`. In cloud mode they are not
+  uploaded to the server at all.
 - **PDU format.** The gateway composes PDUs with AOSP's reference
   `PduComposer` (ported from klinker-apps's `pdu_alt`, Apache-2.0), so
   the output matches Google Messages' format and is accepted by every
@@ -367,6 +380,11 @@ are reported back to the cloud identically to SMS.
   `mms:downloaded`.** The app likely isn't the default SMS app, or the
   device dropped the MMS APN while downloading. Check the app's log
   screen for `MMS download failed` entries.
+- **A large attachment is missing from the `mms:downloaded` payload.** The
+  part is larger than the *Max inline attachment size* setting, so only its
+  metadata is reported. The bytes are kept on the device — fetch them with
+  `GET /inbox/<messageId>/attachments/<partId>` — and the app log screen
+  holds a `MMS attachment exceeds the inline limit and was skipped` entry.
 - **Inspecting the outgoing PDU for debugging.** With USB debugging
   enabled:
   ```sh

@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007 Esmertec AG.
+ * Copyright (C) 2007 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -35,7 +36,7 @@ public class PduBody {
         mParts = new Vector<PduPart>();
 
         mPartMapByContentId = new HashMap<String, PduPart>();
-        mPartMapByContentLocation  = new HashMap<String, PduPart>();
+        mPartMapByContentLocation = new HashMap<String, PduPart>();
         mPartMapByName = new HashMap<String, PduPart>();
         mPartMapByFileName = new HashMap<String, PduPart>();
     }
@@ -43,43 +44,29 @@ public class PduBody {
     private void putPartToMaps(PduPart part) {
         // Put part to mPartMapByContentId.
         byte[] contentId = part.getContentId();
-        if(null != contentId) {
+        if (null != contentId) {
             mPartMapByContentId.put(new String(contentId), part);
         }
 
         // Put part to mPartMapByContentLocation.
         byte[] contentLocation = part.getContentLocation();
-        if(null != contentLocation) {
+        if (null != contentLocation) {
             String clc = new String(contentLocation);
             mPartMapByContentLocation.put(clc, part);
         }
 
         // Put part to mPartMapByName.
         byte[] name = part.getName();
-        if(null != name) {
+        if (null != name) {
             String clc = new String(name);
             mPartMapByName.put(clc, part);
         }
 
         // Put part to mPartMapByFileName.
         byte[] fileName = part.getFilename();
-        if(null != fileName) {
+        if (null != fileName) {
             String clc = new String(fileName);
             mPartMapByFileName.put(clc, part);
-        }
-    }
-
-    private void clearPartMaps() {
-        mPartMapByContentId.clear();
-        mPartMapByContentLocation.clear();
-        mPartMapByName.clear();
-        mPartMapByFileName.clear();
-    }
-
-    private void rebuildPartMaps() {
-        clearPartMaps();
-        for (PduPart part : mParts) {
-            putPartToMaps(part);
         }
     }
 
@@ -91,7 +78,7 @@ public class PduBody {
      * @throws NullPointerException when part is null
      */
     public boolean addPart(PduPart part) {
-        if(null == part) {
+        if (null == part) {
             throw new NullPointerException();
         }
 
@@ -103,16 +90,16 @@ public class PduBody {
      * Inserts the specified part at the specified position.
      *
      * @param index index at which the specified part is to be inserted
-     * @param part part to be inserted
+     * @param part  part to be inserted
      * @throws NullPointerException when part is null
      */
     public void addPart(int index, PduPart part) {
-        if(null == part) {
+        if (null == part) {
             throw new NullPointerException();
         }
 
-        mParts.add(index, part);
         putPartToMaps(part);
+        mParts.add(index, part);
     }
 
     /**
@@ -122,9 +109,7 @@ public class PduBody {
      * @return part at the specified index
      */
     public PduPart removePart(int index) {
-        PduPart removed = mParts.remove(index);
-        rebuildPartMaps();
-        return removed;
+        return mParts.remove(index);
     }
 
     /**
@@ -132,7 +117,6 @@ public class PduBody {
      */
     public void removeAll() {
         mParts.clear();
-        clearPartMaps();
     }
 
     /**
@@ -178,30 +162,30 @@ public class PduBody {
      * Get pdu part by Content-Location. Content-Location of part is
      * the same as filename and name(param of content-type).
      *
-     * @param contentLocation the value of filename.
+     * @param fileName the value of filename.
      * @return the pdu part.
      */
-    public PduPart getPartByContentLocation(String contentLocation) {
-        return mPartMapByContentLocation.get(contentLocation);
+    public PduPart getPartByContentLocation(String fileName) {
+        return mPartMapByContentLocation.get(fileName);
     }
 
     /**
      * Get pdu part by name.
      *
-     * @param name the value of filename.
+     * @param fileName the value of filename.
      * @return the pdu part.
      */
-    public PduPart getPartByName(String name) {
-        return mPartMapByName.get(name);
+    public PduPart getPartByName(String fileName) {
+        return mPartMapByName.get(fileName);
     }
 
     /**
      * Get pdu part by filename.
      *
-     * @param filename the value of filename.
+     * @param fileName the value of filename.
      * @return the pdu part.
      */
-    public PduPart getPartByFileName(String filename) {
-        return mPartMapByFileName.get(filename);
+    public PduPart getPartByFileName(String fileName) {
+        return mPartMapByFileName.get(fileName);
     }
 }

@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007 Esmertec AG.
+ * Copyright (C) 2007 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -356,7 +357,7 @@ public class PduHeaders {
      */
     protected void setOctet(int value, int field)
             throws InvalidHeaderValueException{
-        /**
+        /*
          * Check whether this field can be set for specific
          * header and check validity of the field.
          */
@@ -512,7 +513,7 @@ public class PduHeaders {
      * @throws NullPointerException if the value is null.
      */
     protected void setTextString(byte[] value, int field) {
-        /**
+        /*
          * Check whether this field can be set for specific
          * header and check validity of the field.
          */
@@ -578,7 +579,7 @@ public class PduHeaders {
      * @throws NullPointerException if the value is null.
      */
     protected void setEncodedStringValue(EncodedStringValue value, int field) {
-        /**
+        /*
          * Check whether this field can be set for specific
          * header and check validity of the field.
          */
@@ -615,7 +616,7 @@ public class PduHeaders {
      * @throws NullPointerException if the value is null.
      */
     protected void setEncodedStringValues(EncodedStringValue[] value, int field) {
-        /**
+        /*
          * Check whether this field can be set for specific
          * header and check validity of the field.
          */
@@ -695,7 +696,7 @@ public class PduHeaders {
      * @param field the field
      */
     protected void setLongInteger(long value, int field) {
-        /**
+        /*
          * Check whether this field can be set for specific
          * header and check validity of the field.
          */

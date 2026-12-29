@@ -22,7 +22,7 @@ sealed class MessageContent {
             val contentType: String,
             val name: String?,
             val data: String?,
-            val url: String?,
+            val url: String? = null,
         )
 
         override fun toString(): String {

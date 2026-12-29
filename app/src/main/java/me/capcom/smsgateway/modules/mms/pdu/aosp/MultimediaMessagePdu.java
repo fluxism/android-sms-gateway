@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007 Esmertec AG.
+ * Copyright (C) 2007 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,12 +17,10 @@
 
 package me.capcom.smsgateway.modules.mms.pdu.aosp;
 
-import me.capcom.smsgateway.modules.mms.pdu.aosp.InvalidHeaderValueException;
-
 /**
  * Multimedia message PDU.
  */
-public class MultimediaMessagePdu extends GenericPdu{
+public class MultimediaMessagePdu extends GenericPdu {
     /**
      * The body.
      */
@@ -38,7 +37,7 @@ public class MultimediaMessagePdu extends GenericPdu{
      * Constructor.
      *
      * @param header the header of this PDU
-     * @param body the body of this PDU
+     * @param body   the body of this PDU
      */
     public MultimediaMessagePdu(PduHeaders header, PduBody body) {
         super(header);

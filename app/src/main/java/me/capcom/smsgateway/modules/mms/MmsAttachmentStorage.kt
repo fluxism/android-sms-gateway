@@ -2,7 +2,10 @@ package me.capcom.smsgateway.modules.mms
 
 import android.content.Context
 import com.google.gson.Gson
+import me.capcom.smsgateway.modules.logs.LogsService
+import me.capcom.smsgateway.modules.logs.db.LogEntry
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -13,28 +16,46 @@ import java.security.MessageDigest
  * Layout: `<filesDir>/mms-in/<sha256(messageId)>/<partId>`
  * Metadata: `<filesDir>/mms-in/<sha256(messageId)>/<partId>.metadata` (JSON)
  */
-class MmsAttachmentStorage(private val context: Context) {
+class MmsAttachmentStorage(
+    private val context: Context,
+    private val logsSvc: LogsService,
+) {
 
     private val gson = Gson()
 
     private val root: File
         get() = File(context.filesDir, "mms-in").apply { mkdirs() }
 
-    fun store(
+    /**
+     * Stores an attachment by streaming its content, so the bytes are never
+     * held in memory as a whole. The source stream is closed by this method.
+     */
+    fun storeFromStream(
         messageId: String,
         partId: Long,
         name: String?,
         contentType: String,
-        bytes: ByteArray,
+        source: InputStream,
     ): StoredAttachment {
         val dir = messageDir(messageId).apply { mkdirs() }
         val file = File(dir, "$partId")
-        file.writeBytes(bytes)
-        val meta = AttachmentMetadata(
-            name = name,
-            contentType = contentType.ifBlank { DEFAULT_CONTENT_TYPE },
-        )
-        metadataFile(file).writeText(gson.toJson(meta))
+        val temp = File(dir, "$partId.tmp")
+
+        try {
+            source.use { input ->
+                temp.outputStream().use { output ->
+                    input.copyTo(output, COPY_BUFFER_SIZE)
+                }
+            }
+
+            if (!temp.renameTo(file)) {
+                temp.copyTo(file, overwrite = true)
+            }
+        } finally {
+            temp.delete()
+        }
+
+        val meta = writeMetadata(file, name, contentType)
         return StoredAttachment(partId, meta.displayName, meta.contentType, file)
     }
 
@@ -63,8 +84,33 @@ class MmsAttachmentStorage(private val context: Context) {
     fun remove(messageId: String) {
         val dir = messageDir(messageId)
         if (!dir.exists()) return
-        dir.listFiles()?.forEach { it.delete() }
-        dir.delete()
+        val removed = dir.deleteRecursively()
+        check(removed) { "Failed to remove MMS attachments directory: ${dir.absolutePath}" }
+    }
+
+    fun cleanup(retentionDays: Int = 30) {
+        try {
+            val dir = root
+            if (!dir.isDirectory) return
+            val deadline = System.currentTimeMillis() - retentionDays * MILLIS_PER_DAY
+            dir.listFiles()
+                ?.filter { it.isDirectory }
+                ?.forEach { msgDir ->
+                    val mostRecent = msgDir.walkTopDown()
+                        .filter { it.isFile }
+                        .maxOfOrNull { it.lastModified() } ?: 0L
+                    if (mostRecent < deadline) {
+                        msgDir.deleteRecursively()
+                    }
+                }
+        } catch (e: Exception) {
+            logsSvc.insert(
+                priority = LogEntry.Priority.ERROR,
+                module = MODULE_NAME,
+                message = "Failed to cleanup MMS attachments: ${e.message}",
+                context = mapOf("error" to e.toString())
+            )
+        }
     }
 
     private fun messageDir(messageId: String): File = File(root, digest(messageId))
@@ -90,6 +136,15 @@ class MmsAttachmentStorage(private val context: Context) {
 
     private fun metadataFile(file: File): File = File(file.parentFile, file.name + METADATA_SUFFIX)
 
+    private fun writeMetadata(file: File, name: String?, contentType: String): AttachmentMetadata {
+        val meta = AttachmentMetadata(
+            name = name,
+            contentType = contentType.ifBlank { DEFAULT_CONTENT_TYPE },
+        )
+        metadataFile(file).writeText(gson.toJson(meta))
+        return meta
+    }
+
     private data class AttachmentMetadata(
         val name: String? = null,
         val contentType: String = DEFAULT_CONTENT_TYPE,
@@ -108,5 +163,7 @@ class MmsAttachmentStorage(private val context: Context) {
     companion object {
         private const val DEFAULT_CONTENT_TYPE = "application/octet-stream"
         private const val METADATA_SUFFIX = ".metadata"
+        private const val MILLIS_PER_DAY = 86_400_000L
+        private const val COPY_BUFFER_SIZE = 64 * 1024
     }
 }

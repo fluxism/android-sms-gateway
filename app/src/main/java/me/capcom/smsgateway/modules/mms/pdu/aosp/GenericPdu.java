@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007 Esmertec AG.
+ * Copyright (C) 2007 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,8 +16,6 @@
  */
 
 package me.capcom.smsgateway.modules.mms.pdu.aosp;
-
-import me.capcom.smsgateway.modules.mms.pdu.aosp.InvalidHeaderValueException;
 
 public class GenericPdu {
     /**
@@ -63,7 +62,7 @@ public class GenericPdu {
      *
      * @param value the value
      * @throws InvalidHeaderValueException if the value is invalid.
-     *         RuntimeException if field's value is not Octet.
+     *                                     RuntimeException if field's value is not Octet.
      */
     public void setMessageType(int value) throws InvalidHeaderValueException {
         mPduHeaders.setOctet(value, PduHeaders.MESSAGE_TYPE);
@@ -83,7 +82,7 @@ public class GenericPdu {
      *
      * @param value the value
      * @throws InvalidHeaderValueException if the value is invalid.
-     *         RuntimeException if field's value is not Octet.
+     *                                     RuntimeException if field's value is not Octet.
      */
     public void setMmsVersion(int value) throws InvalidHeaderValueException {
         mPduHeaders.setOctet(value, PduHeaders.MMS_VERSION);
@@ -92,12 +91,12 @@ public class GenericPdu {
     /**
      * Get From value.
      * From-value = Value-length
-     *      (Address-present-token Encoded-string-value | Insert-address-token)
+     * (Address-present-token Encoded-string-value | Insert-address-token)
      *
      * @return the value
      */
     public EncodedStringValue getFrom() {
-       return mPduHeaders.getEncodedStringValue(PduHeaders.FROM);
+        return mPduHeaders.getEncodedStringValue(PduHeaders.FROM);
     }
 
     /**

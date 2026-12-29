@@ -18,6 +18,7 @@ class MmsContentObserver : KoinComponent {
     private val storage: StateStorage by inject()
     private val receiverSvc: ReceiverService by inject()
     private val logsService: LogsService by inject()
+    private val receiverSettings: ReceiverSettings by inject()
 
     private var handlerThread: HandlerThread? = null
     private var observer: ContentObserver? = null
@@ -98,6 +99,22 @@ class MmsContentObserver : KoinComponent {
     }
 
     private fun processNewMessages() {
+        try {
+            processNewMessagesInternal()
+        } catch (e: Throwable) {
+            logsService.insert(
+                LogEntry.Priority.ERROR,
+                MODULE_NAME,
+                "MMS inbox processing failed",
+                mapOf(
+                    "error" to (e.message ?: e.toString()),
+                    "stackTrace" to e.stackTraceToString(),
+                ),
+            )
+        }
+    }
+
+    private fun processNewMessagesInternal() {
         if (!canReadSms()) {
             logsService.insert(
                 LogEntry.Priority.WARN,
@@ -132,42 +149,107 @@ class MmsContentObserver : KoinComponent {
                 val mmsId = c.getLong(0)
                 try {
                     processMmsDownloaded(mmsId)
-                    storage.mmsLastProcessedID = mmsId
-                } catch (e: Exception) {
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                } catch (e: Throwable) {
                     logsService.insert(
                         LogEntry.Priority.ERROR,
                         MODULE_NAME,
                         "Failed processing downloaded MMS (id=$mmsId)",
-                        mapOf("mmsId" to mmsId)
+                        mapOf(
+                            "mmsId" to mmsId,
+                            "error" to (e.message ?: e.toString()),
+                            "stackTrace" to e.stackTraceToString(),
+                        ),
                     )
+                } finally {
+                    // Always advance the mark, even when the row failed, so a single
+                    // broken MMS can not be reprocessed on every start
+                    storage.mmsLastProcessedID = mmsId
                 }
             }
         }
     }
 
     private fun processMmsDownloaded(mmsId: Long) {
-        val message = MmsContentReader.read(context, mmsId) ?: return
-        receiverSvc.process(
-            context,
-            InboxMessage.MMS(
-                mmsId.toString(),
-                message.body,
-                message.subject,
-                message.attachments.map {
-                    InboxMessage.MMS.Attachment(
-                        it.partId,
-                        it.contentType,
-                        it.name,
-                        it.size,
-                        it.data
-                    )
-                },
-                message.sender,
-                message.date,
-                message.subscriptionId
-            ),
-            true,
-        )
+        // The content observer fires when the parent MMS row is inserted, but the
+        // child addr/part sub-tables may not be populated yet by the telephony
+        // framework. Retry a few times with a short delay to wait for them.
+        var message: MmsContentReader.MmsMessage? = null
+        for (attempt in 1..MMS_DOWNLOAD_MAX_RETRIES) {
+            message = MmsContentReader.read(
+                context,
+                mmsId,
+                receiverSettings.mmsMaxInlineAttachmentBytes,
+            ) ?: return
+            val needsRetry = message.sender == "unknown" || (message.body.isNullOrBlank() && message.attachments.isEmpty())
+            if (!needsRetry) break
+            if (attempt < MMS_DOWNLOAD_MAX_RETRIES) {
+                logsService.insert(
+                    LogEntry.Priority.DEBUG,
+                    MODULE_NAME,
+                    "MMS content incomplete (id=$mmsId, sender=${message.sender}, attachments=${message.attachments.size}), " +
+                            "retrying in ${MMS_DOWNLOAD_RETRY_DELAY_MS}ms (attempt $attempt/$MMS_DOWNLOAD_MAX_RETRIES)",
+                )
+                Thread.sleep(MMS_DOWNLOAD_RETRY_DELAY_MS)
+            }
+        }
+
+        message?.let { msg ->
+            logOmittedParts(msg)
+
+            receiverSvc.process(
+                context,
+                InboxMessage.MMS(
+                    mmsId.toString(),
+                    msg.body,
+                    msg.subject,
+                    msg.attachments.map {
+                        InboxMessage.MMS.Attachment(
+                            it.partId,
+                            it.contentType,
+                            it.name,
+                            it.size,
+                            it.data,
+                            it.omitted,
+                        )
+                    },
+                    msg.sender,
+                    msg.date,
+                    msg.subscriptionId
+                ),
+                true,
+            )
+        }
+    }
+
+    private fun logOmittedParts(message: MmsContentReader.MmsMessage) {
+        val limit = receiverSettings.mmsMaxInlineAttachmentBytes
+
+        if (message.textOmitted) {
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "MMS text part exceeds the inline limit and was skipped (id=${message.id})",
+                mapOf("mmsId" to message.id, "limit" to limit),
+            )
+        }
+
+        message.attachments.filter { it.omitted }.forEach { attachment ->
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "MMS attachment exceeds the inline limit and was skipped " +
+                        "(id=${message.id}, partId=${attachment.partId})",
+                mapOf(
+                    "mmsId" to message.id,
+                    "partId" to attachment.partId,
+                    "size" to (attachment.size ?: -1L),
+                    "limit" to limit,
+                ),
+            )
+        }
     }
 
     private fun canReadSms(): Boolean = ContextCompat.checkSelfPermission(
@@ -177,5 +259,7 @@ class MmsContentObserver : KoinComponent {
 
     companion object {
         private const val TAG = "MmsContentObserver"
+        private const val MMS_DOWNLOAD_MAX_RETRIES = 3
+        private const val MMS_DOWNLOAD_RETRY_DELAY_MS = 1500L
     }
 }

@@ -4,9 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.provider.Telephony
 import android.util.Log
+import me.capcom.smsgateway.extensions.setComponentEnabled
 import me.capcom.smsgateway.helpers.SubscriptionsHelper
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
@@ -47,6 +49,10 @@ class MmsReceiver : BroadcastReceiver(), KoinComponent {
                 return
             }
 
+            val pduSha256 = MessageDigest.getInstance("SHA-256")
+                .digest(pdu)
+                .joinToString("") { "%02x".format(it) }
+
             logsService.insert(
                 LogEntry.Priority.DEBUG,
                 MODULE_NAME,
@@ -58,16 +64,28 @@ class MmsReceiver : BroadcastReceiver(), KoinComponent {
                     "header" to intent.extras?.getByteArray("header")
                         ?.joinToString("") { "%02x".format(it) },
                     "pduSizeBytes" to pdu.size,
-                    "pduSha256" to MessageDigest.getInstance("SHA-256")
-                        .digest(pdu)
-                        .joinToString("") { "%02x".format(it) },
+                    "pduSha256" to pduSha256,
                 )
             )
 
 
             val mmsNotification = MMSParser.parseMNotificationInd(pdu)
 
-            Log.d(TAG, "MMS received from ${mmsNotification.from}")
+            if (mmsNotification.ignoredHeaders.isNotEmpty()) {
+                val headers = mmsNotification.ignoredHeaders.joinToString(", ") { "0x%02x".format(it) }
+                Log.w(TAG, "MMS notification contains unparsed headers: $headers")
+                logsService.insert(
+                    LogEntry.Priority.WARN,
+                    MODULE_NAME,
+                    "MMS notification contains unparsed headers",
+                    mapOf(
+                        "headers" to headers,
+                        "pduSizeBytes" to pdu.size,
+                        "pduSha256" to pduSha256,
+                    )
+                )
+            }
+
 
             val mmsMessage = InboxMessage.MmsHeaders(
                 messageId = mmsNotification.messageId,
@@ -93,20 +111,40 @@ class MmsReceiver : BroadcastReceiver(), KoinComponent {
 
         private val INSTANCE: MmsReceiver by lazy { MmsReceiver() }
 
-        fun register(context: Context) {
+        fun start(context: Context) {
+            register(context)
+            context.applicationContext.setComponentEnabled(
+                MmsReceiver::class.java,
+                true
+            )
+        }
+
+        fun stop(context: Context) {
+            unregister(context)
+            context.applicationContext.setComponentEnabled(
+                MmsReceiver::class.java,
+                false
+            )
+        }
+
+        private fun register(context: Context) {
+            val appContext = context.applicationContext
+            unregister(appContext)
+
             val filter = IntentFilter().apply {
                 addAction(Telephony.Sms.Intents.WAP_PUSH_RECEIVED_ACTION)
                 addDataType("application/vnd.wap.mms-message")
             }
-            context.registerReceiver(
-                INSTANCE,
-                filter
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.registerReceiver(INSTANCE, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                appContext.registerReceiver(INSTANCE, filter)
+            }
         }
 
-        fun unregister(context: Context) {
+        private fun unregister(context: Context) {
             try {
-                context.unregisterReceiver(INSTANCE)
+                context.applicationContext.unregisterReceiver(INSTANCE)
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, "Receiver was not registered", e)
             }

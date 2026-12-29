@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007-2008 Esmertec AG.
+ * Copyright (C) 2007-2008 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,16 +17,7 @@
 
 package me.capcom.smsgateway.modules.mms.pdu.aosp;
 
-import android.content.Context;
-import android.text.TextUtils;
-
 import android.util.Log;
-
-import me.capcom.smsgateway.modules.mms.pdu.aosp.InvalidHeaderValueException;
-// Utils.getMyPhoneNumberFromSubscription is supplied by the caller via
-// prepareFromAddress(fromAddress) — the device MSISDN lookup used to live
-// in klinker-apps' Utils class but we rely on the outer Kotlin sender to
-// resolve it from SubscriptionsHelper.
 
 public class SendReq extends MultimediaMessagePdu {
     private static final String TAG = "SendReq";
@@ -48,20 +40,15 @@ public class SendReq extends MultimediaMessagePdu {
         }
     }
 
-    private byte[] generateTransactionId() {
-        String transactionId = "T" + Long.toHexString(System.currentTimeMillis());
-        return transactionId.getBytes();
-    }
-
     /**
      * Constructor, used when composing a M-Send.req pdu.
      *
-     * @param contentType the content type value
-     * @param from the from value
-     * @param mmsVersion current viersion of mms
+     * @param contentType   the content type value
+     * @param from          the from value
+     * @param mmsVersion    current viersion of mms
      * @param transactionId the transaction-id value
      * @throws InvalidHeaderValueException if parameters are invalid.
-     *         NullPointerException if contentType, form or transactionId is null.
+     *                                     NullPointerException if contentType, form or transactionId is null.
      */
     public SendReq(byte[] contentType,
                    EncodedStringValue from,
@@ -88,10 +75,16 @@ public class SendReq extends MultimediaMessagePdu {
      * Constructor with given headers and body
      *
      * @param headers Headers for this PDU.
-     * @param body Body of this PDu.
+     * @param body    Body of this PDu.
      */
+
     SendReq(PduHeaders headers, PduBody body) {
         super(headers, body);
+    }
+
+    private byte[] generateTransactionId() {
+        String transactionId = "T" + Long.toHexString(System.currentTimeMillis());
+        return transactionId.getBytes();
     }
 
     /**
@@ -99,18 +92,9 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the value
      */
+
     public EncodedStringValue[] getBcc() {
         return mPduHeaders.getEncodedStringValues(PduHeaders.BCC);
-    }
-
-    /**
-     * Add a "BCC" value.
-     *
-     * @param value the value
-     * @throws NullPointerException if the value is null.
-     */
-    public void addBcc(EncodedStringValue value) {
-        mPduHeaders.appendEncodedStringValue(value, PduHeaders.BCC);
     }
 
     /**
@@ -119,8 +103,20 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws NullPointerException if the value is null.
      */
+
     public void setBcc(EncodedStringValue[] value) {
         mPduHeaders.setEncodedStringValues(value, PduHeaders.BCC);
+    }
+
+    /**
+     * Add a "BCC" value.
+     *
+     * @param value the value
+     * @throws NullPointerException if the value is null.
+     */
+
+    public void addBcc(EncodedStringValue value) {
+        mPduHeaders.appendEncodedStringValue(value, PduHeaders.BCC);
     }
 
     /**
@@ -128,18 +124,9 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the value
      */
+
     public EncodedStringValue[] getCc() {
         return mPduHeaders.getEncodedStringValues(PduHeaders.CC);
-    }
-
-    /**
-     * Add a "CC" value.
-     *
-     * @param value the value
-     * @throws NullPointerException if the value is null.
-     */
-    public void addCc(EncodedStringValue value) {
-        mPduHeaders.appendEncodedStringValue(value, PduHeaders.CC);
     }
 
     /**
@@ -150,6 +137,17 @@ public class SendReq extends MultimediaMessagePdu {
      */
     public void setCc(EncodedStringValue[] value) {
         mPduHeaders.setEncodedStringValues(value, PduHeaders.CC);
+    }
+
+    /**
+     * Add a "CC" value.
+     *
+     * @param value the value
+     * @throws NullPointerException if the value is null.
+     */
+
+    public void addCc(EncodedStringValue value) {
+        mPduHeaders.appendEncodedStringValue(value, PduHeaders.CC);
     }
 
     /**
@@ -167,6 +165,7 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws NullPointerException if the value is null.
      */
+
     public void setContentType(byte[] value) {
         mPduHeaders.setTextString(value, PduHeaders.CONTENT_TYPE);
     }
@@ -176,6 +175,7 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the value
      */
+
     public int getDeliveryReport() {
         return mPduHeaders.getOctet(PduHeaders.DELIVERY_REPORT);
     }
@@ -186,18 +186,20 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws InvalidHeaderValueException if the value is invalid.
      */
+
     public void setDeliveryReport(int value) throws InvalidHeaderValueException {
         mPduHeaders.setOctet(value, PduHeaders.DELIVERY_REPORT);
     }
 
     /**
      * Get X-Mms-Expiry value.
-     *
+     * <p>
      * Expiry-value = Value-length
-     *      (Absolute-token Date-value | Relative-token Delta-seconds-value)
+     * (Absolute-token Date-value | Relative-token Delta-seconds-value)
      *
      * @return the value
      */
+
     public long getExpiry() {
         return mPduHeaders.getLongInteger(PduHeaders.EXPIRY);
     }
@@ -207,17 +209,19 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @param value the value
      */
+
     public void setExpiry(long value) {
         mPduHeaders.setLongInteger(value, PduHeaders.EXPIRY);
     }
 
     /**
      * Get X-Mms-MessageSize value.
-     *
+     * <p>
      * Expiry-value = size of message
      *
      * @return the value
      */
+
     public long getMessageSize() {
         return mPduHeaders.getLongInteger(PduHeaders.MESSAGE_SIZE);
     }
@@ -227,6 +231,7 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @param value the value
      */
+
     public void setMessageSize(long value) {
         mPduHeaders.setLongInteger(value, PduHeaders.MESSAGE_SIZE);
     }
@@ -238,6 +243,7 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the value
      */
+
     public byte[] getMessageClass() {
         return mPduHeaders.getTextString(PduHeaders.MESSAGE_CLASS);
     }
@@ -248,6 +254,7 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws NullPointerException if the value is null.
      */
+
     public void setMessageClass(byte[] value) {
         mPduHeaders.setTextString(value, PduHeaders.MESSAGE_CLASS);
     }
@@ -257,6 +264,7 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the value
      */
+
     public int getReadReport() {
         return mPduHeaders.getOctet(PduHeaders.READ_REPORT);
     }
@@ -267,6 +275,7 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws InvalidHeaderValueException if the value is invalid.
      */
+
     public void setReadReport(int value) throws InvalidHeaderValueException {
         mPduHeaders.setOctet(value, PduHeaders.READ_REPORT);
     }
@@ -277,6 +286,7 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws NullPointerException if the value is null.
      */
+
     public void setTo(EncodedStringValue[] value) {
         mPduHeaders.setEncodedStringValues(value, PduHeaders.TO);
     }
@@ -286,6 +296,7 @@ public class SendReq extends MultimediaMessagePdu {
      *
      * @return the X-Mms-Report-Allowed value
      */
+
     public byte[] getTransactionId() {
         return mPduHeaders.getTextString(PduHeaders.TRANSACTION_ID);
     }
@@ -296,21 +307,9 @@ public class SendReq extends MultimediaMessagePdu {
      * @param value the value
      * @throws NullPointerException if the value is null.
      */
+
     public void setTransactionId(byte[] value) {
         mPduHeaders.setTextString(value, PduHeaders.TRANSACTION_ID);
-    }
-
-    /**
-     * prepares and sets from address info in the request.
-     *
-     * @param context context
-     * @param fromAddress from address info from client
-     * @param subscriptionId subscription id to use
-     */
-    public void prepareFromAddress(Context context, String fromAddress, int subscriptionId) {
-        if (!TextUtils.isEmpty(fromAddress)) {
-            setFrom(new EncodedStringValue(fromAddress));
-        }
     }
 
     /*

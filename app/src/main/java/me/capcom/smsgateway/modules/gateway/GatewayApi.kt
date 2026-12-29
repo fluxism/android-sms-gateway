@@ -99,6 +99,14 @@ class GatewayApi(
         }
     }
 
+    suspend fun postInbox(token: String, messages: List<InboxMessage>) {
+        client.post("$baseUrl/inbox") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(messages)
+        }
+    }
+
     suspend fun getWebHooks(token: String): List<WebHook> {
         return client.get("$baseUrl/webhooks") {
             bearerAuth(token)
@@ -142,6 +150,10 @@ class GatewayApi(
     data class DeviceRegisterRequest(
         val name: String,
         val pushToken: String?,
+        val simCards: List<SimCard>,
+        val publicKey: String? = null,
+        val keyVersion: Int? = null,
+        val pushTokenType: String? = null,
     )
 
     data class DeviceRegisterResponse(
@@ -154,6 +166,10 @@ class GatewayApi(
     data class DevicePatchRequest(
         val id: String,
         val pushToken: String?,
+        val publicKey: String?,
+        val keyVersion: Int?,
+        val simCards: List<SimCard>?,
+        val pushTokenType: String? = null,
     )
 
     data class MessagePatchRequest(
@@ -200,7 +216,7 @@ class GatewayApi(
                 val contentType: String,
                 val name: String?,
                 val data: String?,
-                val url: String?,
+                val url: String? = null,
             )
         }
     }
@@ -220,6 +236,7 @@ class GatewayApi(
         val validUntil: Date?,
         val scheduleAt: Date?,
         val priority: Byte?,
+        val state: MessageState?,
         val createdAt: Date?,
 
         @SerializedName("message")
@@ -239,6 +256,36 @@ class GatewayApi(
         val error: String?,
     )
 
+    /**
+     * Wire-level message state as reported by the gateway server. Mirrors the
+     * server vocabulary exactly, including Cancelling - a server-side async
+     * cancellation marker resolved in [me.capcom.smsgateway.modules.gateway.GatewayService]
+     * that never enters the local domain (kept separate from the local
+     * [ProcessingState], which never contains Cancelling).
+     */
+    enum class MessageState {
+        @SerializedName("Pending")
+        Pending,
+
+        @SerializedName("Cancelling")
+        Cancelling,
+
+        @SerializedName("Cancelled")
+        Cancelled,
+
+        @SerializedName("Processed")
+        Processed,
+
+        @SerializedName("Sent")
+        Sent,
+
+        @SerializedName("Delivered")
+        Delivered,
+
+        @SerializedName("Failed")
+        Failed
+    }
+
     data class WebHook(
         val id: String,
         val url: String,
@@ -256,4 +303,40 @@ class GatewayApi(
             return this.name.lowercase()
         }
     }
+
+    data class SimCard(
+        val slotIndex: Int,
+        val simNumber: Int,
+        val phoneNumber: String?,
+        val carrierName: String?,
+        val iccid: String?,
+    )
+
+    object InboxMessageType {
+        const val SMS = "SMS"
+        const val DATA_SMS = "DATA_SMS"
+        const val MMS = "MMS"
+        const val MMS_DOWNLOADED = "MMS_DOWNLOADED"
+    }
+
+    data class InboxMessage(
+        val id: String,
+        val type: String,
+        val sender: String,
+        val recipient: String?,
+        val simNumber: Int?,
+        val content: String,
+        val isEncrypted: Boolean = true,
+        val createdAt: Date,
+        val attachments: List<InboxMessageAttachment>?,
+    )
+
+    data class InboxMessageAttachment(
+        val partId: Long,
+        val contentType: String,
+        val name: String,
+        val size: Long?,
+        // the E2E envelope of the encrypted attachment data, not base64
+        val data: String,
+    )
 }

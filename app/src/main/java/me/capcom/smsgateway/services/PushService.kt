@@ -8,6 +8,7 @@ import com.google.firebase.messaging.RemoteMessage
 import me.capcom.smsgateway.modules.events.ExternalEvent
 import me.capcom.smsgateway.modules.events.ExternalEventType
 import me.capcom.smsgateway.modules.gateway.GatewaySettings
+import me.capcom.smsgateway.modules.gateway.PUSH_TOKEN_TYPE_FID
 import me.capcom.smsgateway.modules.gateway.workers.RegistrationWorker
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
@@ -19,14 +20,40 @@ import org.koin.core.component.inject
 class PushService : FirebaseMessagingService(), KoinComponent {
     private val logsService by inject<LogsService>()
     private val eventsRouter by inject<EventsRouter>()
+    private val gatewaySettings by inject<GatewaySettings>()
 
-    override fun onNewToken(token: String) {
-        RegistrationWorker.start(this@PushService, token, true)
+    override fun onRegistered(installationId: String) {
+        if (gatewaySettings.notificationChannel == GatewaySettings.NotificationChannel.SSE_ONLY) {
+            Log.d(this.javaClass.name, "FID registration ignored: SSE_ONLY channel configured")
+            RegistrationWorker.start(this@PushService, null)
+            return
+        }
+
+        Log.d(this.javaClass.name, "FID registration received")
+        logsService.insert(
+            priority = LogEntry.Priority.INFO,
+            module = this.javaClass.simpleName,
+            message = "FID registration received",
+        )
+        RegistrationWorker.start(this@PushService, installationId, PUSH_TOKEN_TYPE_FID)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         try {
             Log.d(this.javaClass.name, message.data.toString())
+
+            // The server keeps the push token after unregister, so it may still deliver
+            // commands for the previous registration. Reject them here, at the entry
+            // point, rather than letting each consumer re-check the registration.
+            if (gatewaySettings.registrationInfo == null) {
+                Log.d(this.javaClass.name, "Push message ignored: device is not registered")
+                logsService.insert(
+                    priority = LogEntry.Priority.INFO,
+                    module = this.javaClass.simpleName,
+                    message = "Push message ignored: device is not registered"
+                )
+                return
+            }
 
             val event = message.data["event"]?.let { ExternalEventType.valueOf(it) }
                 ?: ExternalEventType.MessageEnqueued
@@ -62,7 +89,7 @@ class PushService : FirebaseMessagingService(), KoinComponent {
                     module = PushService::class.java.simpleName,
                     message = "FCM registration skipped: SSE_ONLY channel configured"
                 )
-                RegistrationWorker.start(context, null, false)
+                RegistrationWorker.start(context, null)
                 return
             }
 
@@ -72,32 +99,24 @@ class PushService : FirebaseMessagingService(), KoinComponent {
                 module = PushService::class.java.simpleName,
                 message = "FCM registration started"
             )
-            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                if (!task.isSuccessful || task.isCanceled) {
+            FirebaseMessaging.getInstance().register()
+                .addOnCompleteListener { task ->
+                    if (!task.isSuccessful || task.isCanceled) {
+                        logger.insert(
+                            priority = LogEntry.Priority.ERROR,
+                            module = PushService::class.java.simpleName,
+                            message = "FCM registration failed: ${task.exception}"
+                        )
+                        RegistrationWorker.start(context, null, null)
+                        return@addOnCompleteListener
+                    }
+
                     logger.insert(
-                        priority = LogEntry.Priority.ERROR,
+                        priority = LogEntry.Priority.INFO,
                         module = PushService::class.java.simpleName,
-                        message = "Fetching FCM registration token failed: ${task.exception}"
+                        message = "FCM registration finished; awaiting onRegistered callback"
                     )
                 }
-
-                // Get new FCM registration token
-                val token = try {
-                    task.result
-                } catch (e: Throwable) {
-                    null
-                }
-
-                logger.insert(
-                    priority = LogEntry.Priority.INFO,
-                    module = PushService::class.java.simpleName,
-                    message = "FCM registration finished",
-                    mapOf("token" to token)
-                )
-
-                // Log and toast
-                RegistrationWorker.start(context, token, false)
-            }
         }
     }
 }

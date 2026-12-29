@@ -43,15 +43,18 @@ class SSEForegroundService : Service() {
     private val sseManager by lazy {
         SSEManager(
             "${settings.serverUrl}/events",
-            requireNotNull(
-                settings.registrationInfo?.token
-            ) { "Authentication token is required for SSE connection" }
+            // Resolve the bearer token fresh on every connect() so account
+            // replacement picks up the new credentials without recreating the
+            // service. Returns null while unregistered, in which case connect()
+            // tears down gracefully instead of throwing.
+            tokenProvider = { settings.registrationInfo?.token }
         )
             .apply {
                 onConnected = {
                     Log.d("SSEForegroundService", "SSE connected, pulling pending messages")
                     try {
-                        PullMessagesWorker.start(this@SSEForegroundService)
+                        // T7: reconnect bursts coalesce to <=1 pull per cooldown window
+                        PullMessagesWorker.startCoalesced(this@SSEForegroundService)
                     } catch (e: Throwable) {
                         e.printStackTrace()
                         logsService.insert(

@@ -1,6 +1,83 @@
 {
   "components": {
     "schemas": {
+      "AppStartedPayload": {
+        "description": "Payload of `app:started` event.",
+        "properties": {
+          "simCards": {
+            "description": "SIM cards available in the device.",
+            "items": {
+              "$ref": "#/components/schemas/smsgateway.SimCard"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "simCards"
+        ],
+        "title": "AppStartedPayload",
+        "type": "object"
+      },
+      "BatchEventPayload": {
+        "description": "Base payload for batch events.",
+        "properties": {
+          "messages": {
+            "description": "Messages in the batch, ordered chronologically.",
+            "items": {},
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "BatchEventPayload",
+        "type": "object"
+      },
+      "MmsBatchDownloadedPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BatchEventPayload"
+          },
+          {
+            "properties": {
+              "messages": {
+                "description": "Downloaded MMS messages, ordered chronologically.",
+                "items": {
+                  "$ref": "#/components/schemas/MmsDownloadedPayload"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `mms:batch:downloaded` event.",
+        "title": "MmsBatchDownloadedPayload"
+      },
+      "MmsBatchReceivedPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BatchEventPayload"
+          },
+          {
+            "properties": {
+              "messages": {
+                "description": "Received MMS messages, ordered chronologically.",
+                "items": {
+                  "$ref": "#/components/schemas/MmsReceivedPayload"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `mms:batch:received` event.",
+        "title": "MmsBatchReceivedPayload"
+      },
       "MmsDownloadedAttachment": {
         "properties": {
           "contentType": {
@@ -27,66 +104,12 @@
             "description": "Size in bytes, 0 if unknown.",
             "nullable": true,
             "type": "integer"
-          },
-          "url": {
-            "description": "Relative URL path that serves these bytes on the same host as this API, e.g. /inbox/{messageId}/attachments/{partId}. Authenticate the same way as the rest of the API.",
-            "nullable": true,
-            "type": "string"
           }
         },
         "required": [
           "partId",
           "contentType"
         ],
-        "type": "object"
-      },
-      "smsgateway.MmsMessage": {
-        "description": "MMS payload for POST /message. Requires the app to be the default SMS app for reliable delivery on most carriers.",
-        "properties": {
-          "subject": {
-            "description": "Optional MMS subject line.",
-            "nullable": true,
-            "type": "string"
-          },
-          "text": {
-            "description": "Optional text/plain body to include alongside attachments.",
-            "nullable": true,
-            "type": "string"
-          },
-          "attachments": {
-            "description": "One or more media parts. Each attachment must provide exactly one of `data` (inline base64) or `url` (fetched by the device at send time).",
-            "items": {
-              "$ref": "#/components/schemas/smsgateway.MmsAttachment"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "smsgateway.MmsAttachment": {
-        "properties": {
-          "contentType": {
-            "description": "MIME type. Common values: image/jpeg, image/png, image/gif, video/mp4, audio/amr, audio/mpeg, text/plain.",
-            "type": "string"
-          },
-          "name": {
-            "description": "Optional filename for the part (used as Content-Location).",
-            "nullable": true,
-            "type": "string"
-          },
-          "data": {
-            "description": "Base64-encoded bytes. Mutually exclusive with `url`.",
-            "format": "byte",
-            "nullable": true,
-            "type": "string"
-          },
-          "url": {
-            "description": "HTTP(S) URL the device will fetch immediately before sending. Mutually exclusive with `data`.",
-            "nullable": true,
-            "type": "string"
-          }
-        },
-        "required": ["contentType"],
         "type": "object"
       },
       "MmsDownloadedPayload": {
@@ -159,11 +182,82 @@
                 "type": "string"
               }
             },
+            "required": [
+              "receivedAt",
+              "size",
+              "transactionId"
+            ],
             "type": "object"
           }
         ],
         "description": "Payload of `mms:received` event.",
         "title": "MmsReceivedPayload"
+      },
+      "SmsBatchReceivedPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BatchEventPayload"
+          },
+          {
+            "properties": {
+              "messages": {
+                "description": "Received SMS messages, ordered chronologically.",
+                "items": {
+                  "$ref": "#/components/schemas/SmsReceivedPayload"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `sms:batch:received` event.",
+        "title": "SmsBatchReceivedPayload"
+      },
+      "SmsCancelledPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SmsEventPayload"
+          },
+          {
+            "properties": {
+              "cancelledAt": {
+                "description": "The timestamp when the SMS message was cancelled.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cancelledAt"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `sms:cancelled` event.",
+        "title": "SmsCancelledPayload"
+      },
+      "SmsDataBatchReceivedPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BatchEventPayload"
+          },
+          {
+            "properties": {
+              "messages": {
+                "description": "Received data SMS messages, ordered chronologically.",
+                "items": {
+                  "$ref": "#/components/schemas/SmsDataReceivedPayload"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `sms:batch:data-received` event.",
+        "title": "SmsDataBatchReceivedPayload"
       },
       "SmsDataReceivedPayload": {
         "allOf": [
@@ -184,6 +278,10 @@
                 "type": "string"
               }
             },
+            "required": [
+              "data",
+              "receivedAt"
+            ],
             "type": "object"
           }
         ],
@@ -203,6 +301,9 @@
                 "type": "string"
               }
             },
+            "required": [
+              "deliveredAt"
+            ],
             "type": "object"
           }
         ],
@@ -235,6 +336,10 @@
             "type": "integer"
           }
         },
+        "required": [
+          "messageId",
+          "phoneNumber"
+        ],
         "title": "MessageEventPayload",
         "type": "object"
       },
@@ -255,6 +360,10 @@
                 "type": "string"
               }
             },
+            "required": [
+              "failedAt",
+              "reason"
+            ],
             "type": "object"
           }
         ],
@@ -289,32 +398,50 @@
       "smsgateway.Device": {
         "properties": {
           "createdAt": {
-            "description": "Created at (read only)",
+            "description": "Time at which the device was created, read only.",
             "example": "2020-01-01T00:00:00Z",
             "type": "string"
           },
           "deletedAt": {
-            "description": "Deleted at (read only)",
+            "description": "Time at which the device was deleted, read only.",
             "example": "2020-01-01T00:00:00Z",
             "type": "string"
           },
           "id": {
-            "description": "ID",
+            "description": "Device ID, read only.",
             "example": "PyDmBQZZXYmyxMwED8Fzy",
             "type": "string"
           },
+          "keyVersion": {
+            "description": "Key version for rotation tracking",
+            "example": 1,
+            "minimum": 1,
+            "type": "integer"
+          },
           "lastSeen": {
-            "description": "Last seen at (read only)",
+            "description": "Time at which the device was last seen, read only.",
             "example": "2020-01-01T00:00:00Z",
             "type": "string"
           },
           "name": {
-            "description": "Name",
+            "description": "Device name.",
             "example": "My Device",
             "type": "string"
           },
+          "publicKey": {
+            "description": "Base64-encoded RSA public key for E2E encryption (nullable)",
+            "example": "MIIBIjANBgkqh...",
+            "type": "string"
+          },
+          "simCards": {
+            "description": "List of SIM cards in the device.",
+            "items": {
+              "$ref": "#/components/schemas/smsgateway.SimCard"
+            },
+            "type": "array"
+          },
           "updatedAt": {
-            "description": "Updated at (read only)",
+            "description": "Time at which the device was last updated, read only.",
             "example": "2020-01-01T00:00:00Z",
             "type": "string"
           }
@@ -368,6 +495,15 @@
             "description": "Ping contains settings related to ping functionality.",
             "type": "object"
           },
+          "receiver": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.SettingsReceiver"
+              }
+            ],
+            "description": "Receiver contains settings related to incoming messages processing.",
+            "type": "object"
+          },
           "webhooks": {
             "allOf": [
               {
@@ -400,6 +536,12 @@
       },
       "smsgateway.GetMessageResponse": {
         "properties": {
+          "createdAt": {
+            "description": "Message creation time",
+            "example": "2020-01-01T00:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
           "dataMessage": {
             "allOf": [
               {
@@ -407,15 +549,6 @@
               }
             ],
             "description": "Present only when `includeContent=true` and the message type is data.",
-            "type": "object"
-          },
-          "mmsMessage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/smsgateway.MmsMessage"
-              }
-            ],
-            "description": "Present only when `includeContent=true` and the message type is MMS.",
             "type": "object"
           },
           "deviceId": {
@@ -449,6 +582,15 @@
             "example": false,
             "type": "boolean"
           },
+          "mmsMessage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.MmsMessage"
+              }
+            ],
+            "description": "Present only when `includeContent=true` and the message type is mms.",
+            "type": "object"
+          },
           "recipients": {
             "description": "Recipients states",
             "items": {
@@ -457,6 +599,12 @@
             "minItems": 1,
             "type": "array"
           },
+          "scheduleAt": {
+            "description": "Scheduled delivery time, if set",
+            "example": "2020-01-01T08:30:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
           "state": {
             "allOf": [
               {
@@ -464,8 +612,7 @@
               }
             ],
             "description": "State",
-            "example": "Pending",
-            "type": "object"
+            "example": "Pending"
           },
           "states": {
             "additionalProperties": {
@@ -524,8 +671,7 @@
                 "$ref": "#/components/schemas/smsgateway.HealthStatus"
               }
             ],
-            "description": "Status of the check.\nIt can be one of the following values: \"pass\", \"warn\", or \"fail\".",
-            "type": "object"
+            "description": "Status of the check.\nIt can be one of the following values: \"pass\", \"warn\", or \"fail\"."
           }
         },
         "type": "object"
@@ -557,8 +703,7 @@
                 "$ref": "#/components/schemas/smsgateway.HealthStatus"
               }
             ],
-            "description": "Overall status of the application.\nIt can be one of the following values: \"pass\", \"warn\", or \"fail\".",
-            "type": "object"
+            "description": "Overall status of the application.\nIt can be one of the following values: \"pass\", \"warn\", or \"fail\"."
           },
           "version": {
             "description": "Version of the application.",
@@ -579,6 +724,31 @@
           "HealthStatusWarn",
           "HealthStatusFail"
         ]
+      },
+      "smsgateway.InboxAttachment": {
+        "properties": {
+          "contentType": {
+            "description": "Attachment MIME type",
+            "example": "image/jpeg",
+            "type": "string"
+          },
+          "name": {
+            "description": "Attachment file name",
+            "example": "photo.jpg",
+            "type": "string"
+          },
+          "partId": {
+            "description": "Attachment part ID",
+            "example": 1,
+            "type": "integer"
+          },
+          "size": {
+            "description": "Attachment file size",
+            "example": 102400,
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "smsgateway.InboxRefreshRequest": {
         "properties": {
@@ -603,7 +773,7 @@
             "type": "string"
           },
           "triggerWebhooks": {
-            "description": "Indicates whether to trigger webhooks for the refreshed messages.",
+            "description": "Deprecated: use WebhookDelivery instead. Indicates whether to trigger webhooks for the refreshed messages.",
             "example": true,
             "type": "boolean"
           },
@@ -612,6 +782,15 @@
             "example": "2024-01-01T23:59:59Z",
             "format": "date-time",
             "type": "string"
+          },
+          "webhookDelivery": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.WebhookDelivery"
+              }
+            ],
+            "description": "Delivery mode for webhooks (overrides triggerWebhooks when set).",
+            "example": "Batch"
           }
         },
         "required": [
@@ -622,6 +801,13 @@
       },
       "smsgateway.IncomingMessage": {
         "properties": {
+          "attachments": {
+            "description": "MMS attachments",
+            "items": {
+              "$ref": "#/components/schemas/smsgateway.InboxAttachment"
+            },
+            "type": "array"
+          },
           "contentPreview": {
             "description": "Message body preview or metadata",
             "example": "Hello World!",
@@ -634,9 +820,14 @@
             "type": "string"
           },
           "id": {
-            "description": "Incoming message ID",
+            "description": "Inbox message ID",
             "example": "PyDmBQZZXYmyxMwED8Fzy",
             "type": "string"
+          },
+          "isEncrypted": {
+            "description": "Whether the message is encrypted",
+            "example": true,
+            "type": "boolean"
           },
           "recipient": {
             "description": "Recipient phone number on the device",
@@ -644,7 +835,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Incoming sender phone number",
+            "description": "Inbox sender phone number",
             "example": "+79990001234",
             "type": "string"
           },
@@ -660,8 +851,7 @@
               }
             ],
             "description": "Message type",
-            "example": "SMS",
-            "type": "object"
+            "example": "SMS"
           }
         },
         "required": [
@@ -706,7 +896,9 @@
           "devices:delete",
           "inbox:list",
           "inbox:refresh",
+          "inbox:read",
           "logs:read",
+          "messages:cancel",
           "messages:send",
           "messages:read",
           "messages:list",
@@ -724,7 +916,9 @@
           "ScopeDevicesDelete",
           "ScopeInboxList",
           "ScopeInboxRefresh",
+          "ScopeInboxRead",
           "ScopeLogsRead",
+          "ScopeMessagesCancel",
           "ScopeMessagesSend",
           "ScopeMessagesRead",
           "ScopeMessagesList",
@@ -741,6 +935,7 @@
         "enum": [
           "Disabled",
           "PerMinute",
+          "Per30Minutes",
           "PerHour",
           "PerDay"
         ],
@@ -748,6 +943,7 @@
         "x-enum-varnames": [
           "Disabled",
           "PerMinute",
+          "Per30Minutes",
           "PerHour",
           "PerDay"
         ]
@@ -784,8 +980,7 @@
                 "$ref": "#/components/schemas/smsgateway.LogEntryPriority"
               }
             ],
-            "description": "The priority level of the log entry.",
-            "type": "object"
+            "description": "The priority level of the log entry."
           }
         },
         "type": "object"
@@ -816,15 +1011,6 @@
             "description": "Data message",
             "type": "object"
           },
-          "mmsMessage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/smsgateway.MmsMessage"
-              }
-            ],
-            "description": "MMS message (multimedia: images, audio, video, etc.)",
-            "type": "object"
-          },
           "deviceId": {
             "description": "Optional device ID for explicit selection",
             "example": "PyDmBQZZXYmyxMwED8Fzy",
@@ -848,6 +1034,15 @@
             "maxLength": 65535,
             "type": "string"
           },
+          "mmsMessage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.MmsMessage"
+              }
+            ],
+            "description": "MMS message",
+            "type": "object"
+          },
           "phoneNumbers": {
             "description": "Recipients (phone numbers)",
             "example": [
@@ -858,7 +1053,8 @@
             },
             "maxItems": 100,
             "minItems": 1,
-            "type": "array"
+            "type": "array",
+            "uniqueItems": true
           },
           "priority": {
             "allOf": [
@@ -867,8 +1063,7 @@
               }
             ],
             "description": "Priority, messages with values greater than `99` will bypass limits and delays",
-            "example": 0,
-            "type": "object"
+            "example": 0
           },
           "scheduleAt": {
             "description": "Schedule message delivery at (must be in the future)",
@@ -953,6 +1148,12 @@
       },
       "smsgateway.MessageState": {
         "properties": {
+          "createdAt": {
+            "description": "Message creation time",
+            "example": "2020-01-01T00:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
           "dataMessage": {
             "allOf": [
               {
@@ -960,15 +1161,6 @@
               }
             ],
             "description": "Present only when `includeContent=true` and the message type is data.",
-            "type": "object"
-          },
-          "mmsMessage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/smsgateway.MmsMessage"
-              }
-            ],
-            "description": "Present only when `includeContent=true` and the message type is MMS.",
             "type": "object"
           },
           "deviceId": {
@@ -1002,6 +1194,15 @@
             "example": false,
             "type": "boolean"
           },
+          "mmsMessage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.MmsMessage"
+              }
+            ],
+            "description": "Present only when `includeContent=true` and the message type is mms.",
+            "type": "object"
+          },
           "recipients": {
             "description": "Recipients states",
             "items": {
@@ -1010,6 +1211,12 @@
             "minItems": 1,
             "type": "array"
           },
+          "scheduleAt": {
+            "description": "Scheduled delivery time, if set",
+            "example": "2020-01-01T08:30:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
           "state": {
             "allOf": [
               {
@@ -1017,8 +1224,7 @@
               }
             ],
             "description": "State",
-            "example": "Pending",
-            "type": "object"
+            "example": "Pending"
           },
           "states": {
             "additionalProperties": {
@@ -1045,9 +1251,65 @@
         ],
         "type": "object"
       },
+      "smsgateway.MmsAttachment": {
+        "properties": {
+          "contentType": {
+            "description": "ContentType is the MIME type of the attachment.",
+            "example": "image/png",
+            "type": "string"
+          },
+          "data": {
+            "description": "Data is the base64-encoded attachment content.",
+            "example": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTP or HTTPS attachment URL fetched at send time instead of inline data.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name is the optional file name of the attachment.",
+            "example": "picture.png",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": ["contentType"],
+        "oneOf": [
+          { "required": ["data"] },
+          { "required": ["url"] }
+        ],
+        "type": "object"
+      },
+      "smsgateway.MmsMessage": {
+        "properties": {
+          "attachments": {
+            "description": "Attachments is the list of attachments. Omitted when empty.",
+            "items": {
+              "$ref": "#/components/schemas/smsgateway.MmsAttachment"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "description": "Subject is the optional subject of the MMS.",
+            "example": "Hello",
+            "nullable": true,
+            "type": "string"
+          },
+          "text": {
+            "description": "Text is the optional text body of the MMS.",
+            "example": "World",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "smsgateway.ProcessingState": {
         "enum": [
           "Pending",
+          "Cancelling",
+          "Cancelled",
           "Processed",
           "Sent",
           "Delivered",
@@ -1055,6 +1317,8 @@
         ],
         "type": "string",
         "x-enum-comments": {
+          "ProcessingStateCancelled": "Cancelled",
+          "ProcessingStateCancelling": "Cancelling (cancellation requested)",
           "ProcessingStateDelivered": "Delivered",
           "ProcessingStateFailed": "Failed",
           "ProcessingStatePending": "Pending",
@@ -1063,6 +1327,8 @@
         },
         "x-enum-descriptions": [
           "Pending",
+          "Cancelling (cancellation requested)",
+          "Cancelled",
           "Processed (received by device)",
           "Sent",
           "Delivered",
@@ -1070,6 +1336,8 @@
         ],
         "x-enum-varnames": [
           "ProcessingStatePending",
+          "ProcessingStateCancelling",
+          "ProcessingStateCancelled",
           "ProcessingStateProcessed",
           "ProcessingStateSent",
           "ProcessingStateDelivered",
@@ -1086,7 +1354,7 @@
           "phoneNumber": {
             "description": "Phone number or first 16 symbols of SHA256 hash",
             "example": "79990001234",
-            "maxLength": 128,
+            "maxLength": 512,
             "minLength": 1,
             "type": "string"
           },
@@ -1097,8 +1365,7 @@
               }
             ],
             "description": "State",
-            "example": "Pending",
-            "type": "object"
+            "example": "Pending"
           }
         },
         "required": [
@@ -1155,8 +1422,7 @@
                 "$ref": "#/components/schemas/smsgateway.LimitPeriod"
               }
             ],
-            "description": "LimitPeriod defines the period for message sending limits.\nValid values are \"Disabled\", \"PerMinute\", \"PerHour\", or \"PerDay\".",
-            "type": "object"
+            "description": "LimitPeriod defines the period for message sending limits.\nValid values are \"Disabled\", \"PerMinute\", \"Per30Minutes\", \"PerHour\", or \"PerDay\"."
           },
           "limit_value": {
             "description": "LimitValue is the maximum number of messages allowed per limit period.\nMust be at least 1 when provided.",
@@ -1174,8 +1440,7 @@
                 "$ref": "#/components/schemas/smsgateway.MessagesProcessingOrder"
               }
             ],
-            "description": "MessagesProcessingOrder defines the order in which messages are processed.\nValid values are \"LIFO\" or \"FIFO\".",
-            "type": "object"
+            "description": "MessagesProcessingOrder defines the order in which messages are processed.\nValid values are \"LIFO\" or \"FIFO\"."
           },
           "send_interval_max": {
             "description": "SendIntervalMax is the maximum interval between message sends (in seconds).\nMust be at least 1 when provided and greater than or equal to SendIntervalMin.",
@@ -1193,8 +1458,19 @@
                 "$ref": "#/components/schemas/smsgateway.SimSelectionMode"
               }
             ],
-            "description": "SimSelectionMode defines how SIM cards are selected for sending messages.\nValid values are \"OSDefault\", \"RoundRobin\", or \"Random\".",
-            "type": "object"
+            "description": "SimSelectionMode defines how SIM cards are selected for sending messages.\nValid values are \"OSDefault\", \"RoundRobin\", or \"Random\"."
+          },
+          "work_hours_enabled": {
+            "description": "WorkHoursEnabled enables restricting message delivery to a configurable time window.",
+            "type": "boolean"
+          },
+          "work_hours_end": {
+            "description": "WorkHoursEnd is the end of the working hours window in HH:mm format (24-hour).",
+            "type": "string"
+          },
+          "work_hours_start": {
+            "description": "WorkHoursStart is the start of the working hours window in HH:mm format (24-hour).",
+            "type": "string"
           }
         },
         "type": "object"
@@ -1204,6 +1480,21 @@
           "interval_seconds": {
             "description": "IntervalSeconds is the interval between ping requests (in seconds).\nMust be at least 1 when provided.",
             "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "smsgateway.SettingsReceiver": {
+        "properties": {
+          "content_provider_enabled": {
+            "description": "ContentProviderEnabled enables detection of incoming messages via the content provider.",
+            "type": "boolean"
+          },
+          "mms_max_inline_attachment_bytes": {
+            "description": "MMSMaxInlineAttachmentBytes is the maximum size of an MMS attachment that may be inlined into webhook payloads and cloud uploads. Larger attachments are kept on the device only.\nMust be between 0 and 67108864 when provided.",
+            "maximum": 67108864,
+            "minimum": 0,
             "type": "integer"
           }
         },
@@ -1223,6 +1514,31 @@
           "signing_key": {
             "description": "SigningKey is the secret key used for signing webhook payloads. Must not be used with Cloud Server.",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "smsgateway.SimCard": {
+        "properties": {
+          "carrierName": {
+            "description": "Carrier/network operator name (may be null).",
+            "type": "string"
+          },
+          "iccid": {
+            "description": "Integrated Circuit Card Identifier (may be null).",
+            "type": "string"
+          },
+          "phoneNumber": {
+            "description": "Phone number associated with the SIM.",
+            "type": "string"
+          },
+          "simNumber": {
+            "description": "1-based slot number (1, 2, or 3).",
+            "type": "integer"
+          },
+          "slotIndex": {
+            "description": "0-based physical slot index.",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1316,8 +1632,7 @@
               }
             ],
             "description": "The type of event the webhook is triggered for.",
-            "example": "sms:received",
-            "type": "object"
+            "example": "sms:received"
           },
           "id": {
             "description": "The unique identifier of the webhook.",
@@ -1337,6 +1652,29 @@
         ],
         "type": "object"
       },
+      "smsgateway.WebhookDelivery": {
+        "enum": [
+          "Disabled",
+          "Individual",
+          "Batch"
+        ],
+        "type": "string",
+        "x-enum-comments": {
+          "WebhookDeliveryBatch": "Deliver webhooks as ordered batches.",
+          "WebhookDeliveryDisabled": "Disable webhook delivery.",
+          "WebhookDeliveryIndividual": "Deliver webhooks individually (one per message)."
+        },
+        "x-enum-descriptions": [
+          "Disable webhook delivery.",
+          "Deliver webhooks individually (one per message).",
+          "Deliver webhooks as ordered batches."
+        ],
+        "x-enum-varnames": [
+          "WebhookDeliveryDisabled",
+          "WebhookDeliveryIndividual",
+          "WebhookDeliveryBatch"
+        ]
+      },
       "smsgateway.WebhookEvent": {
         "enum": [
           "sms:received",
@@ -1344,20 +1682,40 @@
           "sms:sent",
           "sms:delivered",
           "sms:failed",
+          "sms:cancelled",
           "system:ping",
           "mms:received",
-          "mms:downloaded"
+          "mms:downloaded",
+          "app:started",
+          "sms:batch:received",
+          "sms:batch:data-received",
+          "mms:batch:received",
+          "mms:batch:downloaded",
+          "message:sent",
+          "message:delivered",
+          "message:failed",
+          "message:cancelled"
         ],
         "type": "string",
         "x-enum-comments": {
+          "WebhookEventAppStarted": "Triggered when the application is started.",
+          "WebhookEventMmsBatchDownloaded": "Triggered when a batch of MMS messages is downloaded.",
+          "WebhookEventMmsBatchReceived": "Triggered when a batch of MMS messages is received.",
           "WebhookEventMmsDownloaded": "Triggered when an MMS is downloaded.",
           "WebhookEventMmsReceived": "Triggered when an MMS is received.",
+          "WebhookEventSmsBatchDataReceived": "Triggered when a batch of data SMS messages is received.",
+          "WebhookEventSmsBatchReceived": "Triggered when a batch of SMS messages is received.",
+          "WebhookEventSmsCancelled": "Triggered when an SMS is cancelled.",
           "WebhookEventSmsDataReceived": "Triggered when a data SMS is received.",
           "WebhookEventSmsDelivered": "Triggered when an SMS is delivered.",
           "WebhookEventSmsFailed": "Triggered when an SMS processing fails.",
           "WebhookEventSmsReceived": "Triggered when an SMS is received.",
           "WebhookEventSmsSent": "Triggered when an SMS is sent.",
-          "WebhookEventSystemPing": "Triggered when the device pings the server."
+          "WebhookEventSystemPing": "Triggered when the device pings the server.",
+          "WebhookEventMessageSent": "Triggered when a message is sent. Shares the sms:sent payload.",
+          "WebhookEventMessageDelivered": "Triggered when a message is delivered. Shares the sms:delivered payload.",
+          "WebhookEventMessageFailed": "Triggered when message processing fails. Shares the sms:failed payload.",
+          "WebhookEventMessageCancelled": "Triggered when a message is cancelled. Shares the sms:cancelled payload."
         },
         "x-enum-descriptions": [
           "Triggered when an SMS is received.",
@@ -1365,9 +1723,19 @@
           "Triggered when an SMS is sent.",
           "Triggered when an SMS is delivered.",
           "Triggered when an SMS processing fails.",
+          "Triggered when an SMS is cancelled.",
           "Triggered when the device pings the server.",
           "Triggered when an MMS is received.",
-          "Triggered when an MMS is downloaded."
+          "Triggered when an MMS is downloaded.",
+          "Triggered when the application is started.",
+          "Triggered when a batch of SMS messages is received.",
+          "Triggered when a batch of data SMS messages is received.",
+          "Triggered when a batch of MMS messages is received.",
+          "Triggered when a batch of MMS messages is downloaded.",
+          "Triggered when a message is sent. Shares the sms:sent payload.",
+          "Triggered when a message is delivered. Shares the sms:delivered payload.",
+          "Triggered when message processing fails. Shares the sms:failed payload.",
+          "Triggered when a message is cancelled. Shares the sms:cancelled payload."
         ],
         "x-enum-varnames": [
           "WebhookEventSmsReceived",
@@ -1375,9 +1743,19 @@
           "WebhookEventSmsSent",
           "WebhookEventSmsDelivered",
           "WebhookEventSmsFailed",
+          "WebhookEventSmsCancelled",
           "WebhookEventSystemPing",
           "WebhookEventMmsReceived",
-          "WebhookEventMmsDownloaded"
+          "WebhookEventMmsDownloaded",
+          "WebhookEventAppStarted",
+          "WebhookEventSmsBatchReceived",
+          "WebhookEventSmsBatchDataReceived",
+          "WebhookEventMmsBatchReceived",
+          "WebhookEventMmsBatchDownloaded",
+          "WebhookEventMessageSent",
+          "WebhookEventMessageDelivered",
+          "WebhookEventMessageFailed",
+          "WebhookEventMessageCancelled"
         ]
       },
       "SmsReceivedPayload": {
@@ -1397,6 +1775,10 @@
                 "type": "string"
               }
             },
+            "required": [
+              "message",
+              "receivedAt"
+            ],
             "type": "object"
           }
         ],
@@ -1410,12 +1792,20 @@
           },
           {
             "properties": {
+              "partsCount": {
+                "description": "Number of parts the message was split into. `-1` if the parts count is unknown.",
+                "type": "integer"
+              },
               "sentAt": {
                 "description": "The timestamp when the SMS message was sent.",
                 "format": "date-time",
                 "type": "string"
               }
             },
+            "required": [
+              "partsCount",
+              "sentAt"
+            ],
             "type": "object"
           }
         ],
@@ -1424,6 +1814,20 @@
       },
       "SystemPingPayload": {
         "description": "Payload of `system:ping` event.",
+        "properties": {
+          "health": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.HealthResponse"
+              }
+            ],
+            "description": "Health check result of the device.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "health"
+        ],
         "title": "SystemPingPayload",
         "type": "object"
       },
@@ -1472,6 +1876,24 @@
               },
               {
                 "$ref": "#/components/schemas/MmsDownloadedPayload"
+              },
+              {
+                "$ref": "#/components/schemas/SmsCancelledPayload"
+              },
+              {
+                "$ref": "#/components/schemas/AppStartedPayload"
+              },
+              {
+                "$ref": "#/components/schemas/SmsBatchReceivedPayload"
+              },
+              {
+                "$ref": "#/components/schemas/SmsDataBatchReceivedPayload"
+              },
+              {
+                "$ref": "#/components/schemas/MmsBatchReceivedPayload"
+              },
+              {
+                "$ref": "#/components/schemas/MmsBatchDownloadedPayload"
               }
             ]
           },
@@ -2059,10 +2481,10 @@
     },
     "/inbox": {
       "get": {
-        "description": "Retrieves incoming messages with filtering and pagination.",
+        "description": "Retrieves inbox messages with filtering and pagination.",
         "parameters": [
           {
-            "description": "Filter incoming messages by type",
+            "description": "Filter inbox messages by type",
             "in": "query",
             "name": "type",
             "schema": {
@@ -2121,6 +2543,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Include attachment metadata in response (for MMS messages)",
+            "in": "query",
+            "name": "includeAttachments",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -2135,12 +2565,11 @@
                 }
               }
             },
-            "description": "A list of incoming messages",
+            "description": "A list of inbox messages",
             "headers": {
               "X-Total-Count": {
                 "description": "Total number of items available",
                 "schema": {
-                  "format": "int64",
                   "type": "integer"
                 }
               }
@@ -2205,7 +2634,7 @@
             "JWTAuth": []
           }
         ],
-        "summary": "Get incoming messages",
+        "summary": "Get inbox messages",
         "tags": [
           "User",
           "Inbox"
@@ -2214,63 +2643,88 @@
     },
     "/inbox/{id}/attachments/{partId}": {
       "get": {
-        "summary": "Download MMS attachment",
-        "description": "Downloads a stored MMS attachment by message ID and part ID.",
+        "description": "Downloads an attachment from an inbox message by message ID and part ID.",
         "parameters": [
           {
-            "name": "id",
+            "description": "Inbox message ID",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
-            },
-            "description": "Inbox message ID"
+            }
           },
           {
-            "name": "partId",
+            "description": "Attachment part ID",
             "in": "path",
+            "name": "partId",
             "required": true,
             "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Attachment part ID"
+              "type": "integer"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Attachment bytes",
             "content": {
               "application/octet-stream": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "format": "binary",
+                  "type": "string"
                 }
               }
-            }
+            },
+            "description": "Attachment file"
           },
           "400": {
-            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/smsgateway.ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Invalid request"
           },
           "401": {
-            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/smsgateway.ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
-            "description": "Attachment not found"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -2281,6 +2735,7 @@
             "JWTAuth": []
           }
         ],
+        "summary": "Get attachment",
         "tags": [
           "User",
           "Inbox"
@@ -2289,7 +2744,7 @@
     },
     "/inbox/refresh": {
       "post": {
-        "description": "Refreshes inbox messages. Webhooks are triggered when triggerWebhooks is true.",
+        "description": "Refreshes inbox messages. Webhook triggering depends on the `webhookDelivery` parameter.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2483,6 +2938,15 @@
             "in": "query",
             "name": "state",
             "schema": {
+              "enum": [
+                "Pending",
+                "Cancelling",
+                "Cancelled",
+                "Processed",
+                "Sent",
+                "Delivered",
+                "Failed"
+              ],
               "type": "string"
             }
           },
@@ -2491,6 +2955,8 @@
             "in": "query",
             "name": "deviceId",
             "schema": {
+              "maxLength": 21,
+              "minLength": 21,
               "type": "string"
             }
           },
@@ -2500,6 +2966,8 @@
             "name": "limit",
             "schema": {
               "default": 50,
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -2513,12 +2981,25 @@
             }
           },
           {
-            "description": "Include textMessage/dataMessage content for each message. Default is false",
+            "description": "Include textMessage/dataMessage/mmsMessage content for each message. Default is false",
             "in": "query",
             "name": "includeContent",
             "schema": {
               "default": false,
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Sort order per JSON:API spec. Use created_at (ascending) or -created_at (descending)",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "-created_at",
+              "enum": [
+                "created_at",
+                "-created_at"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -2689,7 +3170,7 @@
                 }
               }
             },
-            "description": "Message with such ID already exists"
+            "description": "Message with the same ID already exists"
           },
           "500": {
             "content": {
@@ -2729,6 +3210,95 @@
       }
     },
     "/messages/{id}": {
+      "delete": {
+        "description": "Cancels a pending message by ID. The message must be in Pending state.",
+        "parameters": [
+          {
+            "description": "Message ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.GetMessageResponse"
+                }
+              }
+            },
+            "description": "Message state after cancellation"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Message not found"
+          },
+          "500": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/smsgateway.ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "ApiAuth": []
+          },
+          {
+            "JWTAuth": []
+          }
+        ],
+        "summary": "Cancel message",
+        "tags": [
+          "User",
+          "Messages"
+        ]
+      },
       "get": {
         "description": "Returns message state by ID",
         "parameters": [
@@ -3243,7 +3813,8 @@
       "url": "https://api.sms-gate.app/3rdparty/v1"
     },
     {
-      "url": "http://localhost:3000/api"
+      "url": "/",
+      "description": "Local server. The URL is resolved against the origin serving this page, so it is usable only when these docs are opened from the device (for example, http://<device_local_ip>:8080/docs)."
     }
   ],
   "x-original-swagger-version": "2.0"

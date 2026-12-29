@@ -1,9 +1,11 @@
 package me.capcom.smsgateway.modules.mms
 
-import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 val mmsModule = module {
-    single { MmsSender(androidContext()) }
-    single { MmsAttachmentStorage(androidContext()) }
+    singleOf(::MmsAttachmentStorage)
+    singleOf(::MmsSender)
 }
+
+internal const val MODULE_NAME = "mms"

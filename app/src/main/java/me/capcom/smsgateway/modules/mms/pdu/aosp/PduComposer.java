@@ -1,11 +1,12 @@
 /*
- * Copyright (C) 2015 Jacob Klinker
+ * Copyright (C) 2007-2008 Esmertec AG.
+ * Copyright (C) 2007-2008 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,7 +20,6 @@ package me.capcom.smsgateway.modules.mms.pdu.aosp;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.text.TextUtils;
-import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
@@ -30,6 +30,24 @@ import java.util.HashMap;
 
 public class PduComposer {
     /**
+     * Address regular expression string.
+     */
+    static final String REGEXP_PHONE_NUMBER_ADDRESS_TYPE = "\\+?[0-9|\\.|\\-]+";
+    static final String REGEXP_EMAIL_ADDRESS_TYPE = "[a-zA-Z| ]*\\<{0,1}[a-zA-Z| ]+@{1}" +
+            "[a-zA-Z| ]+\\.{1}[a-zA-Z| ]+\\>{0,1}";
+    static final String REGEXP_IPV6_ADDRESS_TYPE =
+            "[a-fA-F]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}" +
+                    "[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}" +
+                    "[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}";
+    static final String REGEXP_IPV4_ADDRESS_TYPE = "[0-9]{1,3}\\.{1}[0-9]{1,3}\\.{1}" +
+            "[0-9]{1,3}\\.{1}[0-9]{1,3}";
+    /**
+     * The postfix strings of address.
+     */
+    static final String STRING_PHONE_NUMBER_ADDRESS_TYPE = "/TYPE=PLMN";
+    static final String STRING_IPV4_ADDRESS_TYPE = "/TYPE=IPV4";
+    static final String STRING_IPV6_ADDRESS_TYPE = "/TYPE=IPV6";
+    /**
      * Address type.
      */
     static private final int PDU_PHONE_NUMBER_ADDRESS_TYPE = 1;
@@ -37,27 +55,6 @@ public class PduComposer {
     static private final int PDU_IPV4_ADDRESS_TYPE = 3;
     static private final int PDU_IPV6_ADDRESS_TYPE = 4;
     static private final int PDU_UNKNOWN_ADDRESS_TYPE = 5;
-
-    /**
-     * Address regular expression string.
-     */
-    static final String REGEXP_PHONE_NUMBER_ADDRESS_TYPE = "\\+?[0-9|\\.|\\-]+";
-    static final String REGEXP_EMAIL_ADDRESS_TYPE = "[a-zA-Z| ]*\\<{0,1}[a-zA-Z| ]+@{1}" +
-            "[a-zA-Z| ]+\\.{1}[a-zA-Z| ]+\\>{0,1}";
-    static final String REGEXP_IPV6_ADDRESS_TYPE =
-        "[a-fA-F]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}" +
-        "[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}\\:{1}" +
-        "[a-fA-F0-9]{4}\\:{1}[a-fA-F0-9]{4}";
-    static final String REGEXP_IPV4_ADDRESS_TYPE = "[0-9]{1,3}\\.{1}[0-9]{1,3}\\.{1}" +
-            "[0-9]{1,3}\\.{1}[0-9]{1,3}";
-
-    /**
-     * The postfix strings of address.
-     */
-    static final String STRING_PHONE_NUMBER_ADDRESS_TYPE = "/TYPE=PLMN";
-    static final String STRING_IPV4_ADDRESS_TYPE = "/TYPE=IPV4";
-    static final String STRING_IPV6_ADDRESS_TYPE = "/TYPE=IPV6";
-
     /**
      * Error values.
      */
@@ -80,38 +77,6 @@ public class PduComposer {
      * Block size when read data from InputStream.
      */
     static private final int PDU_COMPOSER_BLOCK_SIZE = 1024;
-    private static final String TAG = "PduComposer";
-
-    /**
-     * The output message.
-     */
-    protected ByteArrayOutputStream mMessage = null;
-
-    /**
-     * The PDU.
-     */
-    private GenericPdu mPdu = null;
-
-    /**
-     * Current visiting position of the mMessage.
-     */
-    protected int mPosition = 0;
-
-    /**
-     * Message compose buffer stack.
-     */
-    private BufferStack mStack = null;
-
-    /**
-     * Content resolver.
-     */
-    private final ContentResolver mResolver;
-
-    /**
-     * Header of this pdu.
-     */
-    private PduHeaders mPduHeader = null;
-
     /**
      * Map of all content type
      */
@@ -127,11 +92,43 @@ public class PduComposer {
     }
 
     /**
+     * Content resolver.
+     */
+    
+    private final ContentResolver mResolver;
+    /**
+     * The output message.
+     */
+    
+    protected ByteArrayOutputStream mMessage = null;
+    /**
+     * Current visiting position of the mMessage.
+     */
+    
+    protected int mPosition = 0;
+    /**
+     * The PDU.
+     */
+    
+    private GenericPdu mPdu = null;
+    /**
+     * Message compose buffer stack.
+     */
+    
+    private BufferStack mStack = null;
+    /**
+     * Header of this pdu.
+     */
+    
+    private PduHeaders mPduHeader = null;
+
+    /**
      * Constructor.
      *
      * @param context the context
-     * @param pdu the pdu to be composed
+     * @param pdu     the pdu to be composed
      */
+    
     public PduComposer(Context context, GenericPdu pdu) {
         mPdu = pdu;
         mResolver = context.getContentResolver();
@@ -142,12 +139,65 @@ public class PduComposer {
     }
 
     /**
+     * Check address type.
+     *
+     * @param address address string without the postfix stinng type,
+     *                such as "/TYPE=PLMN", "/TYPE=IPv6" and "/TYPE=IPv4"
+     * @return PDU_PHONE_NUMBER_ADDRESS_TYPE if it is phone number,
+     * PDU_EMAIL_ADDRESS_TYPE if it is email address,
+     * PDU_IPV4_ADDRESS_TYPE if it is ipv4 address,
+     * PDU_IPV6_ADDRESS_TYPE if it is ipv6 address,
+     * PDU_UNKNOWN_ADDRESS_TYPE if it is unknown.
+     */
+    protected static int checkAddressType(String address) {
+        /*
+         * From OMA-TS-MMS-ENC-V1_3-20050927-C.pdf, section 8.
+         * address = ( e-mail / device-address / alphanum-shortcode / num-shortcode)
+         * e-mail = mailbox; to the definition of mailbox as described in
+         * section 3.4 of [RFC2822], but excluding the
+         * obsolete definitions as indicated by the "obs-" prefix.
+         * device-address = ( global-phone-number "/TYPE=PLMN" )
+         * / ( ipv4 "/TYPE=IPv4" ) / ( ipv6 "/TYPE=IPv6" )
+         * / ( escaped-value "/TYPE=" address-type )
+         *
+         * global-phone-number = ["+"] 1*( DIGIT / written-sep )
+         * written-sep =("-"/".")
+         *
+         * ipv4 = 1*3DIGIT 3( "." 1*3DIGIT ) ; IPv4 address value
+         *
+         * ipv6 = 4HEXDIG 7( ":" 4HEXDIG ) ; IPv6 address per RFC 2373
+         */
+
+        if (null == address) {
+            return PDU_UNKNOWN_ADDRESS_TYPE;
+        }
+
+        if (address.matches(REGEXP_IPV4_ADDRESS_TYPE)) {
+            // Ipv4 address.
+            return PDU_IPV4_ADDRESS_TYPE;
+        } else if (address.matches(REGEXP_PHONE_NUMBER_ADDRESS_TYPE)) {
+            // Phone number.
+            return PDU_PHONE_NUMBER_ADDRESS_TYPE;
+        } else if (address.matches(REGEXP_EMAIL_ADDRESS_TYPE)) {
+            // Email address.
+            return PDU_EMAIL_ADDRESS_TYPE;
+        } else if (address.matches(REGEXP_IPV6_ADDRESS_TYPE)) {
+            // Ipv6 address.
+            return PDU_IPV6_ADDRESS_TYPE;
+        } else {
+            // Unknown address.
+            return PDU_UNKNOWN_ADDRESS_TYPE;
+        }
+    }
+
+    /**
      * Make the message. No need to check whether mandatory fields are set,
      * because the constructors of outgoing pdus are taking care of this.
      *
      * @return OutputStream of maked message. Return null if
-     *         the PDU is invalid.
+     * the PDU is invalid.
      */
+    
     public byte[] make() {
         // Get Message-type.
         int type = mPdu.getMessageType();
@@ -155,7 +205,8 @@ public class PduComposer {
         /* make the message */
         switch (type) {
             case PduHeaders.MESSAGE_TYPE_SEND_REQ:
-                if (makeSendReqPdu() != PDU_COMPOSE_SUCCESS) {
+            case PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF:
+                if (makeSendRetrievePdu(type) != PDU_COMPOSE_SUCCESS) {
                     return null;
                 }
                 break;
@@ -182,8 +233,9 @@ public class PduComposer {
     }
 
     /**
-     *  Copy buf to mMessage.
+     * Copy buf to mMessage.
      */
+    
     protected void arraycopy(byte[] buf, int pos, int length) {
         mMessage.write(buf, pos, length);
         mPosition = mPosition + length;
@@ -194,7 +246,7 @@ public class PduComposer {
      */
     protected void append(int value) {
         mMessage.write(value);
-        mPosition ++;
+        mPosition++;
     }
 
     /**
@@ -202,6 +254,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendShortInteger(int value) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -222,6 +275,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendOctet(int number) {
         append(number);
     }
@@ -244,6 +298,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendLongInteger(long longInt) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -258,7 +313,7 @@ public class PduComposer {
         long temp = longInt;
 
         // Count the length of the long integer.
-        for(size = 0; (temp != 0) && (size < LONG_INTEGER_LENGTH_MAX); size++) {
+        for (size = 0; (temp != 0) && (size < LONG_INTEGER_LENGTH_MAX); size++) {
             temp = (temp >>> 8);
         }
 
@@ -267,10 +322,10 @@ public class PduComposer {
 
         // Count and set the long integer.
         int i;
-        int shift = (size -1) * 8;
+        int shift = (size - 1) * 8;
 
         for (i = 0; i < size; i++) {
-            append((int)((longInt >>> shift) & 0xff));
+            append((int) ((longInt >>> shift) & 0xff));
             shift = shift - 8;
         }
     }
@@ -280,6 +335,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendTextString(byte[] text) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -288,7 +344,7 @@ public class PduComposer {
          * ; a Quote character must precede it. Otherwise the Quote character
          * ;must be omitted. The Quote is not part of the contents.
          */
-        if (((text[0])&0xff) > TEXT_MAX) { // No need to check for <= 255
+        if (((text[0]) & 0xff) > TEXT_MAX) { // No need to check for <= 255
             append(TEXT_MAX);
         }
 
@@ -301,6 +357,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendTextString(String str) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -317,12 +374,13 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendEncodedString(EncodedStringValue enStr) {
         /*
          * From OMA-TS-MMS-ENC-V1_3-20050927-C:
          * Encoded-string-value = Text-string | Value-length Char-set Text-string
          */
-        assert(enStr != null);
+        assert (enStr != null);
 
         int charset = enStr.getCharacterSet();
         byte[] textString = enStr.getTextString();
@@ -352,6 +410,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendUintvarInteger(long value) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -372,16 +431,16 @@ public class PduComposer {
             max = (max << 7) | 0x7fl;
         }
 
-        while(i > 0) {
+        while (i > 0) {
             long temp = value >>> (i * 7);
             temp = temp & 0x7f;
 
-            append((int)((temp | 0x80) & 0xff));
+            append((int) ((temp | 0x80) & 0xff));
 
             i--;
         }
 
-        append((int)(value & 0x7f));
+        append((int) (value & 0x7f));
     }
 
     /**
@@ -402,6 +461,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendValueLength(long value) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -425,6 +485,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendQuotedString(byte[] text) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -442,6 +503,7 @@ public class PduComposer {
      * This implementation doesn't check the validity of parameter, since it
      * assumes that the values are validated in the GenericPdu setter methods.
      */
+    
     protected void appendQuotedString(String str) {
         /*
          * From WAP-230-WSP-20010705-a:
@@ -478,6 +540,7 @@ public class PduComposer {
     /**
      * Append header to mMessage.
      */
+    
     private int appendHeader(int field) {
         switch (field) {
             case PduHeaders.MMS_VERSION:
@@ -532,7 +595,7 @@ public class PduComposer {
                 if ((from == null)
                         || TextUtils.isEmpty(from.getString())
                         || new String(from.getTextString()).equals(
-                                PduHeaders.FROM_INSERT_ADDRESS_TOKEN_STR)) {
+                        PduHeaders.FROM_INSERT_ADDRESS_TOKEN_STR)) {
                     // Length of from = 1
                     append(1);
                     // Insert-address-token = <Octet 129>
@@ -564,6 +627,7 @@ public class PduComposer {
             case PduHeaders.PRIORITY:
             case PduHeaders.DELIVERY_REPORT:
             case PduHeaders.READ_REPORT:
+            case PduHeaders.RETRIEVE_STATUS:
                 int octet = mPduHeader.getOctet(field);
                 if (0 == octet) {
                     return PDU_COMPOSE_FIELD_NOT_SET;
@@ -584,8 +648,9 @@ public class PduComposer {
                 break;
 
             case PduHeaders.SUBJECT:
+            case PduHeaders.RETRIEVE_TEXT:
                 EncodedStringValue enString =
-                    mPduHeader.getEncodedStringValue(field);
+                        mPduHeader.getEncodedStringValue(field);
                 if (null == enString) {
                     return PDU_COMPOSE_FIELD_NOT_SET;
                 }
@@ -721,7 +786,9 @@ public class PduComposer {
             return PDU_COMPOSE_CONTENT_ERROR;
         }
 
-        // X-Mms-Report-Allowed Optional (not support)
+        // X-Mms-Report-Allowed Optional
+        appendHeader(PduHeaders.REPORT_ALLOWED);
+
         return PDU_COMPOSE_SUCCESS;
     }
 
@@ -757,7 +824,7 @@ public class PduComposer {
     /**
      * Make Send.req.
      */
-    private int makeSendReqPdu() {
+    private int makeSendRetrievePdu(int type) {
         if (mMessage == null) {
             mMessage = new ByteArrayOutputStream();
             mPosition = 0;
@@ -765,7 +832,7 @@ public class PduComposer {
 
         // X-Mms-Message-Type
         appendOctet(PduHeaders.MESSAGE_TYPE);
-        appendOctet(PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        appendOctet(type);
 
         // X-Mms-Transaction-ID
         appendOctet(PduHeaders.TRANSACTION_ID);
@@ -831,17 +898,25 @@ public class PduComposer {
         // X-Mms-Read-Report Optional
         appendHeader(PduHeaders.READ_REPORT);
 
+        if (type == PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF) {
+            // X-Mms-Retrieve-Status Optional
+            appendHeader(PduHeaders.RETRIEVE_STATUS);
+            // X-Mms-Retrieve-Text Optional
+            appendHeader(PduHeaders.RETRIEVE_TEXT);
+        }
+
+
         //    Content-Type
         appendOctet(PduHeaders.CONTENT_TYPE);
 
         //  Message body
-        return makeMessageBody();
+        return makeMessageBody(type);
     }
 
     /**
      * Make message body.
      */
-    private int makeMessageBody() {
+    private int makeMessageBody(int type) {
         // 1. add body informations
         mStack.newbuf();  // Switching buffer because we need to
 
@@ -858,7 +933,12 @@ public class PduComposer {
         appendShortInteger(contentTypeIdentifier.intValue());
 
         // content-type parameter: start
-        PduBody body = ((SendReq) mPdu).getBody();
+        PduBody body;
+        if (type == PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF) {
+            body = ((RetrieveConf) mPdu).getBody();
+        } else {
+            body = ((SendReq) mPdu).getBody();
+        }
         if (null == body || body.getPartsNum() == 0) {
             // empty message
             appendUintvarInteger(0);
@@ -872,7 +952,7 @@ public class PduComposer {
             part = body.getPart(0);
 
             byte[] start = part.getContentId();
-            if (start != null && start.length > 0) {
+            if (start != null) {
                 appendOctet(PduPart.P_DEP_START);
                 if (('<' == start[0]) && ('>' == start[start.length - 1])) {
                     appendTextString(start);
@@ -884,9 +964,7 @@ public class PduComposer {
             // content-type parameter: type
             appendOctet(PduPart.P_CT_MR_TYPE);
             appendTextString(part.getContentType());
-        }
-        catch (ArrayIndexOutOfBoundsException e){
-            Log.e(TAG, "logging error", e);
+        } catch (ArrayIndexOutOfBoundsException e) {
             e.printStackTrace();
         }
 
@@ -915,7 +993,7 @@ public class PduComposer {
 
             // content-type value
             Integer partContentTypeIdentifier =
-                mContentTypeMap.get(new String(partContentType));
+                    mContentTypeMap.get(new String(partContentType));
             if (partContentTypeIdentifier == null) {
                 appendTextString(partContentType);
             } else {
@@ -960,7 +1038,7 @@ public class PduComposer {
             // content id
             byte[] contentId = part.getContentId();
 
-            if (null != contentId && contentId.length > 0) {
+            if (null != contentId) {
                 appendOctet(PduPart.P_CONTENT_ID);
                 if (('<' == contentId[0]) && ('>' == contentId[contentId.length - 1])) {
                     appendQuotedString(contentId);
@@ -972,8 +1050,8 @@ public class PduComposer {
             // content-location
             byte[] contentLocation = part.getContentLocation();
             if (null != contentLocation) {
-            	appendOctet(PduPart.P_CONTENT_LOCATION);
-            	appendTextString(contentLocation);
+                appendOctet(PduPart.P_CONTENT_LOCATION);
+                appendTextString(contentLocation);
             }
 
             // content
@@ -1013,7 +1091,7 @@ public class PduComposer {
             }
 
             if (dataLength != (attachment.getLength() - headerLength)) {
-                throw new RuntimeException("BUG: Length sanity check failed");
+                throw new RuntimeException("BUG: Length correctness check failed");
             }
 
             mStack.pop();
@@ -1026,13 +1104,12 @@ public class PduComposer {
     }
 
     /**
-     *  Record current message informations.
+     * Record current message informations.
      */
     static private class LengthRecordNode {
-        ByteArrayOutputStream currentMessage = null;
         public int currentPosition = 0;
-
         public LengthRecordNode next = null;
+        ByteArrayOutputStream currentMessage = null;
     }
 
     /**
@@ -1042,6 +1119,7 @@ public class PduComposer {
         private int c_pos;   // Current position
         private int currentStackSize;  // Current stack size
 
+        
         int getLength() {
             // If these assert fails, likely that you are finding the
             // size of buffer that is deep in BufferStack you can only
@@ -1060,14 +1138,14 @@ public class PduComposer {
      * only... Its usage (interface) will not change.
      */
     private class BufferStack {
+        int stackSize = 0;
         private LengthRecordNode stack = null;
         private LengthRecordNode toCopy = null;
 
-        int stackSize = 0;
-
         /**
-         *  Create a new message buffer and push it into the stack.
+         * Create a new message buffer and push it into the stack.
          */
+        
         void newbuf() {
             // You can't create a new buff when toCopy != null
             // That is after calling pop() and before calling copy()
@@ -1091,8 +1169,9 @@ public class PduComposer {
         }
 
         /**
-         *  Pop the message before and record current message in the stack.
+         * Pop the message before and record current message in the stack.
          */
+        
         void pop() {
             ByteArrayOutputStream currentMessage = mMessage;
             int currentPosition = mPosition;
@@ -1111,8 +1190,9 @@ public class PduComposer {
         }
 
         /**
-         *  Append current message to the message before.
+         * Append current message to the message before.
          */
+        
         void copy() {
             arraycopy(toCopy.currentMessage.toByteArray(), 0,
                     toCopy.currentPosition);
@@ -1121,8 +1201,9 @@ public class PduComposer {
         }
 
         /**
-         *  Mark current message position
+         * Mark current message position
          */
+        
         PositionMarker mark() {
             PositionMarker m = new PositionMarker();
 
@@ -1130,58 +1211,6 @@ public class PduComposer {
             m.currentStackSize = stackSize;
 
             return m;
-        }
-    }
-
-    /**
-     * Check address type.
-     *
-     * @param address address string without the postfix stinng type,
-     *        such as "/TYPE=PLMN", "/TYPE=IPv6" and "/TYPE=IPv4"
-     * @return PDU_PHONE_NUMBER_ADDRESS_TYPE if it is phone number,
-     *         PDU_EMAIL_ADDRESS_TYPE if it is email address,
-     *         PDU_IPV4_ADDRESS_TYPE if it is ipv4 address,
-     *         PDU_IPV6_ADDRESS_TYPE if it is ipv6 address,
-     *         PDU_UNKNOWN_ADDRESS_TYPE if it is unknown.
-     */
-    protected static int checkAddressType(String address) {
-        /**
-         * From OMA-TS-MMS-ENC-V1_3-20050927-C.pdf, section 8.
-         * address = ( e-mail / device-address / alphanum-shortcode / num-shortcode)
-         * e-mail = mailbox; to the definition of mailbox as described in
-         * section 3.4 of [RFC2822], but excluding the
-         * obsolete definitions as indicated by the "obs-" prefix.
-         * device-address = ( global-phone-number "/TYPE=PLMN" )
-         * / ( ipv4 "/TYPE=IPv4" ) / ( ipv6 "/TYPE=IPv6" )
-         * / ( escaped-value "/TYPE=" address-type )
-         *
-         * global-phone-number = ["+"] 1*( DIGIT / written-sep )
-         * written-sep =("-"/".")
-         *
-         * ipv4 = 1*3DIGIT 3( "." 1*3DIGIT ) ; IPv4 address value
-         *
-         * ipv6 = 4HEXDIG 7( ":" 4HEXDIG ) ; IPv6 address per RFC 2373
-         */
-
-        if (null == address) {
-            return PDU_UNKNOWN_ADDRESS_TYPE;
-        }
-
-        if (address.matches(REGEXP_IPV4_ADDRESS_TYPE)) {
-            // Ipv4 address.
-            return PDU_IPV4_ADDRESS_TYPE;
-        }else if (address.matches(REGEXP_PHONE_NUMBER_ADDRESS_TYPE)) {
-            // Phone number.
-            return PDU_PHONE_NUMBER_ADDRESS_TYPE;
-        } else if (address.matches(REGEXP_EMAIL_ADDRESS_TYPE)) {
-            // Email address.
-            return PDU_EMAIL_ADDRESS_TYPE;
-        } else if (address.matches(REGEXP_IPV6_ADDRESS_TYPE)) {
-            // Ipv6 address.
-            return PDU_IPV6_ADDRESS_TYPE;
-        } else {
-            // Unknown address.
-            return PDU_UNKNOWN_ADDRESS_TYPE;
         }
     }
 }

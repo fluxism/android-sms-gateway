@@ -13,11 +13,11 @@
             app:summary="@string/ignored_for_public_server"
             app:title="@string/private_token" />
         <ListPreference
-            app:icon="@drawable/ic_notifications"
-            app:key="gateway.notification_channel"
             app:defaultValue="AUTO"
             app:entries="@array/notification_channels_titles"
             app:entryValues="@array/notification_channels_values"
+            app:icon="@drawable/ic_notifications"
+            app:key="gateway.notification_channel"
             app:title="@string/notification_channel"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
@@ -41,20 +41,27 @@
             android:persistent="false"
             android:title="@string/clear_password" />
         <Preference
-            android:icon="@drawable/ic_code"
+            android:icon="@drawable/ic_pin"
             android:key="gateway.login_code"
             android:persistent="false"
             android:summary="@string/use_this_code_to_sign_in_on_another_device"
             android:title="@string/login_code"
             app:enableCopying="true" />
+        <Preference
+            android:icon="@drawable/ic_clear"
+            android:key="gateway.unregister"
+            android:persistent="false"
+            android:title="@string/unregister_device" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/device">
         <Preference
-            android:icon="@drawable/ic_device_id"
+            android:icon="@drawable/ic_device_info"
             android:key="transient.device_id"
             android:title="@string/device_id"
             app:enableCopying="true"
             app:persistent="false" />
     </PreferenceCategory>
-    <Preference app:summary="@string/restart_required_to_apply_changes" />
+    <Preference
+        app:icon="@drawable/ic_restart"
+        app:summary="@string/restart_required_to_apply_changes" />
 </PreferenceScreen>

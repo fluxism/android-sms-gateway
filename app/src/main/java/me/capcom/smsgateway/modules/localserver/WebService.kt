@@ -38,11 +38,9 @@ import me.capcom.smsgateway.domain.HealthResponse
 import me.capcom.smsgateway.extensions.configure
 import me.capcom.smsgateway.modules.health.HealthService
 import me.capcom.smsgateway.modules.health.domain.Status
-import me.capcom.smsgateway.modules.localserver.auth.AuthScopes
 import me.capcom.smsgateway.modules.localserver.auth.JwtService
-import me.capcom.smsgateway.modules.localserver.auth.requireScope
-import me.capcom.smsgateway.modules.localserver.domain.Device
 import me.capcom.smsgateway.modules.localserver.routes.AuthRoutes
+import me.capcom.smsgateway.modules.localserver.routes.DeviceRoutes
 import me.capcom.smsgateway.modules.localserver.routes.DocsRoutes
 import me.capcom.smsgateway.modules.localserver.routes.InboxRoutes
 import me.capcom.smsgateway.modules.localserver.routes.LogsRoutes
@@ -51,7 +49,6 @@ import me.capcom.smsgateway.modules.localserver.routes.WebhooksRoutes
 import me.capcom.smsgateway.modules.notifications.NotificationsService
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
-import java.util.Date
 import kotlin.concurrent.thread
 
 class WebService : Service() {
@@ -59,7 +56,7 @@ class WebService : Service() {
     private val settings: LocalServerSettings by inject()
     private val notificationsService: NotificationsService by inject()
     private val healthService: HealthService by inject()
-    private val jwtService: JwtService by lazy { JwtService(get(), get(), get()) }
+    private val jwtService: JwtService by lazy { JwtService(get(), get(), get(), get()) }
 
     private val wakeLock: PowerManager.WakeLock by lazy {
         (getSystemService(Context.POWER_SERVICE) as PowerManager).run {
@@ -151,23 +148,12 @@ class WebService : Service() {
                     get("/") {
                         call.respond(mapOf("status" to "ok", "model" to Build.MODEL))
                     }
-                    route("/device") {
-                        get {
-                            if (!requireScope(AuthScopes.DevicesList)) return@get
-                            val firstInstallTime = packageManager.getPackageInfo(
-                                packageName,
-                                0
-                            ).firstInstallTime
-                            val deviceName = "${Build.MANUFACTURER}/${Build.PRODUCT}"
-                            val device = Device(
-                                requireNotNull(settings.deviceId),
-                                deviceName,
-                                Date(firstInstallTime),
-                                Date(),
-                                Date()
-                            )
-
-                            call.respond(listOf(device))
+                    DeviceRoutes(applicationContext, get(), get()).let {
+                        route("/device") {
+                            it.register(this)
+                        }
+                        route("/devices") {
+                            it.register(this)
                         }
                     }
                     MessagesRoutes(applicationContext, get(), get(), get()).let {
@@ -203,7 +189,7 @@ class WebService : Service() {
                         DocsRoutes(get()).register(this)
                     }
                     route("/auth") {
-                        AuthRoutes(jwtService).register(this)
+                        AuthRoutes(jwtService, get()).register(this)
                     }
                 }
             }

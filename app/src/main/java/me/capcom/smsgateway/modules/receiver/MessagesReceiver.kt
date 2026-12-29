@@ -4,8 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.provider.Telephony.Sms.Intents
 import android.util.Log
+import me.capcom.smsgateway.extensions.setComponentEnabled
 import me.capcom.smsgateway.helpers.SubscriptionsHelper
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import org.koin.core.component.KoinComponent
@@ -70,31 +72,50 @@ class MessagesReceiver : BroadcastReceiver(), KoinComponent {
 
         private val INSTANCE: MessagesReceiver by lazy { MessagesReceiver() }
 
-        fun register(context: Context) {
+        fun start(context: Context) {
+            register(context)
+            context.applicationContext.setComponentEnabled(
+                MessagesReceiver::class.java,
+                true
+            )
+        }
+
+        fun stop(context: Context) {
             unregister(context)
+            context.applicationContext.setComponentEnabled(
+                MessagesReceiver::class.java,
+                false
+            )
+        }
+
+        private fun register(context: Context) {
+            val appContext = context.applicationContext
+            unregister(appContext)
 
             val textFilter = IntentFilter().apply {
                 addAction(Intents.SMS_RECEIVED_ACTION)
             }
-            context.registerReceiver(
-                INSTANCE,
-                textFilter
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.registerReceiver(INSTANCE, textFilter, Context.RECEIVER_EXPORTED)
+            } else {
+                appContext.registerReceiver(INSTANCE, textFilter)
+            }
 
             val dataFilter = IntentFilter().apply {
                 addAction(Intents.DATA_SMS_RECEIVED_ACTION)
                 addDataScheme("sms")
                 addDataAuthority("*", "53739")
             }
-            context.registerReceiver(
-                INSTANCE,
-                dataFilter
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.registerReceiver(INSTANCE, dataFilter, Context.RECEIVER_EXPORTED)
+            } else {
+                appContext.registerReceiver(INSTANCE, dataFilter)
+            }
         }
 
-        fun unregister(context: Context) {
+        private fun unregister(context: Context) {
             try {
-                context.unregisterReceiver(INSTANCE)
+                context.applicationContext.unregisterReceiver(INSTANCE)
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, "Receiver was not registered", e)
             }
