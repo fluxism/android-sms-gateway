@@ -15,6 +15,9 @@ class LocalServerSettings(
         get() = storage.get<String?>(DEVICE_ID)
         set(value) = storage.set(DEVICE_ID, value)
 
+    val bindHost: String
+        get() = if (storage.get<Boolean>("LOOPBACK_ONLY") == true) "127.0.0.1" else "0.0.0.0"
+
     val port: Int
         get() = storage.get<Int>(PORT) ?: 8080
 

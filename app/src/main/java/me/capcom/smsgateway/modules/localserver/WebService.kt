@@ -74,6 +74,7 @@ class WebService : Service() {
         embeddedServer(
             Netty,
             port = port,
+            host = settings.bindHost,
             watchPaths = emptyList(),
         ) {
             install(Authentication) {

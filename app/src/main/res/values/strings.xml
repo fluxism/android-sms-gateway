@@ -221,4 +221,6 @@
     <string name="unregister_device">Unregister device</string>
     <string name="confirm_unregister_device">Are you sure you want to unregister this device?
         You will need to sign up or sign in again to use the cloud server.</string>
+    <string name="loopback_only">Listen on this device only</string>
+    <string name="loopback_only_summary">Bind to 127.0.0.1 for a tunnel running on this phone. Other devices on Wi-Fi will lose direct access after restart.</string>
 </resources>
