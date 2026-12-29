@@ -71,6 +71,9 @@ interface MessagesDao {
     @Query("SELECT *, `rowid` FROM message WHERE id = :id")
     fun get(id: String): MessageWithRecipients?
 
+    @Query("SELECT updatedAt FROM RecipientState WHERE messageId = :id AND phoneNumber = :phone AND state = 'Processed'")
+    fun recipientProcessedAt(id: String, phone: String): Long?
+
     /**
      * Count messages based on state and date range
      */

@@ -14,6 +14,7 @@ import org.koin.dsl.module
 
 val messagesModule = module {
     singleOf(::MessagesRepository)
+    single<SentSmsLookup> { AndroidSentSmsLookup(get()) }
     singleOf(::MessagesService)
     singleOf(::MessageStateService)
     single { SimSelector(get(), get()) }

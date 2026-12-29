@@ -77,16 +77,10 @@
             </intent-filter>
         </service>
 
+        <!-- Only the explicit PendingIntents issued by this app carry SMS/MMS results. -->
         <receiver
             android:name=".receivers.EventsReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="me.capcom.smsgateway.ACTION_SENT" />
-                <action android:name="me.capcom.smsgateway.ACTION_DELIVERED" />
-                <action android:name="me.capcom.smsgateway.ACTION_MMS_SENT" />
-            </intent-filter>
-        </receiver>
+            android:exported="false" />
         <receiver
             android:name=".receivers.BootReceiver"
             android:enabled="true"
