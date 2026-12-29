@@ -96,6 +96,16 @@ class WebHooksServiceValidationTest {
         }
     }
 
+    @Test
+    fun `a local registration cannot take over a cloud ID`() {
+        val cloud = WebHook("existing", "https://example.com/cloud", WebHookEvent.SmsSent, EntitySource.Cloud)
+        dao.upsert(cloud)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            service.replace(EntitySource.Local, dto(WebHookEvent.SmsFailed, id = cloud.id))
+        }
+        assertEquals(listOf(cloud), dao.select())
+    }
+
     private fun dto(event: WebHookEvent, id: String? = null) = WebHookDTO(
         id = id,
         deviceId = null,

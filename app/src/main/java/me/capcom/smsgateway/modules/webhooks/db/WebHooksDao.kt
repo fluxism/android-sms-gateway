@@ -24,6 +24,16 @@ interface WebHooksDao {
     @Query("SELECT EXISTS (SELECT 1 FROM webHook WHERE id = :id AND source = :source)")
     fun exists(source: EntitySource, id: String): Boolean
 
+    @Transaction
+    fun upsertWithinSource(webHook: WebHook): Boolean {
+        val exists = exists(webHook.source, webHook.id)
+        require(exists || select().none { it.id == webHook.id }) {
+            "Webhook ID belongs to another source"
+        }
+        upsert(webHook)
+        return exists
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsert(webHook: WebHook)
 

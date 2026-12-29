@@ -32,6 +32,10 @@ class GatewaySettings(
         get() = storage.get(PUSH_TOKEN_TYPE)
         set(value) = storage.set(PUSH_TOKEN_TYPE, value)
 
+    internal val shouldUseSse: Boolean
+        get() = enabled && !registrationInfo?.token.isNullOrBlank() &&
+            (notificationChannel == NotificationChannel.SSE_ONLY || fcmToken.isNullOrBlank())
+
     val username: String?
         get() = registrationInfo?.login
     val password: String?

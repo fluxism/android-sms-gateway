@@ -102,8 +102,7 @@ class WebHooksService(
             source = source,
         )
 
-        val exists = webHooksDao.exists(source, webHookEntity.id)
-        webHooksDao.upsert(webHookEntity)
+        val exists = webHooksDao.upsertWithinSource(webHookEntity)
 
         // Show notification if this is an sms:received webhook
         if (!exists && webHook.event == WebHookEvent.SmsReceived) {
