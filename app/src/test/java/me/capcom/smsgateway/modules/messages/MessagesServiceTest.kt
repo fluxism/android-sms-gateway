@@ -92,6 +92,8 @@ class MessagesServiceTest {
         override fun countExpeditedDue(minPriority: Byte, now: Date): Int =
             throw UnsupportedOperationException("not used in dispatch test")
 
+        override fun recipientProcessedAt(id: String, phone: String): Long? = error("Not used")
+
         override fun get(id: String): MessageWithRecipients? =
             throw UnsupportedOperationException("not used in dispatch test")
 
@@ -161,6 +163,7 @@ class MessagesServiceTest {
             machine = machine,
             logsService = fakeLogsService(),
             sendProviderFactory = SendMessageProviderFactory(emptyList()),
+            sentSmsLookup = SentSmsLookup { _, _, _, _ -> error("Not used") },
         )
     }
 

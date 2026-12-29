@@ -92,6 +92,8 @@ internal open class FakeMessagesDao : MessagesDao {
         recipients[Pair(id, phone)]?.state
 
     //#region Reads used by the machine
+    override fun recipientProcessedAt(id: String, phone: String): Long? = messages[id]?.processedAt
+
     override fun get(id: String): MessageWithRecipients? {
         val message = messages[id] ?: return null
         val messageRecipients = recipients.values.filter { it.messageId == id }

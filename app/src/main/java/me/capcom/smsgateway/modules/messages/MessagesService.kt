@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.telephony.SmsManager
 import android.telephony.SmsMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -41,6 +42,7 @@ class MessagesService(
     private val machine: MessageStateService,
     private val logsService: LogsService,
     private val sendProviderFactory: SendMessageProviderFactory,
+    private val sentSmsLookup: SentSmsLookup,
 ) {
     /**
      * Serializes the worker (KEEP/REPLACE) decisions made from the DB snapshot
@@ -172,11 +174,7 @@ class MessagesService(
             LogEntry.Priority.DEBUG,
             MODULE_NAME,
             "Status intent received with action ${intent.action} and result code $resultCode",
-            mapOf(
-                "data" to intent.dataString,
-                "uri" to intent.extras?.getString("uri"),
-                "pdu" to intent.extras?.getByteArray("pdu")?.joinToString("") { "%02x".format(it) },
-            )
+            mapOf("hasUri" to intent.hasExtra("uri"))
         )
 
         if (intent.action == EventsReceiver.ACTION_MMS_SENT) {
@@ -193,6 +191,13 @@ class MessagesService(
             }
             return
         }
+
+        val parts = intent.dataString?.split("|", limit = 2)
+        if (parts == null || parts.size != 2 || parts.any { it.isBlank() }) {
+            logsService.insert(LogEntry.Priority.WARN, MODULE_NAME, "Malformed SMS callback")
+            return
+        }
+        val (id, phone) = parts
 
         val (state, error) = when (intent.action) {
             EventsReceiver.ACTION_SENT -> when {
@@ -216,11 +221,11 @@ class MessagesService(
                         mapOf(
                             "format" to format,
                             "pduSize" to (pdu?.size ?: 0),
-                            "data" to intent.dataString,
+                            "hasPdu" to intent.hasExtra("pdu"),
                         )
                     )
 
-                    val message = try {
+                    val message = if (pdu == null || pdu.isEmpty()) null else try {
                         if (format != null
                             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                         ) {
@@ -228,31 +233,13 @@ class MessagesService(
                         } else {
                             SmsMessage.createFromPdu(pdu)
                         }
-                    } catch (e: Throwable) {
-                        logsService.insert(
-                            LogEntry.Priority.WARN,
-                            MODULE_NAME,
-                            "Can't parse delivery report",
-                            mapOf(
-                                "format" to format,
-                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
-                                "error" to e.message,
-                            )
-                        )
+                    } catch (_: RuntimeException) {
                         null
                     }
 
                     if (message == null) {
-                        logsService.insert(
-                            LogEntry.Priority.WARN,
-                            MODULE_NAME,
-                            "Delivery report has no parsable PDU, leaving recipient state unchanged",
-                            mapOf(
-                                "format" to format,
-                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
-                            )
-                        )
-                        return
+                        if (!confirmFromSentFolder(id, phone)) return
+                        ProcessingState.Delivered to null
                     } else {
                         val rawStatus = message.status
                         val scAddress = message.serviceCenterAddress
@@ -298,21 +285,6 @@ class MessagesService(
             else -> return
         }
 
-        val parts = intent.dataString?.split("|", limit = 2)
-        if (parts == null || parts.size < 2) {
-            logsService.insert(
-                LogEntry.Priority.WARN,
-                MODULE_NAME,
-                "Can't correlate message state intent: malformed data",
-                mapOf(
-                    "action" to intent.action,
-                    "data" to intent.dataString,
-                )
-            )
-            return
-        }
-        val (id, phone) = parts
-
         try {
             machine.transitionRecipient(id, phone, state, error)
         } catch (e: IllegalArgumentException) {
@@ -327,6 +299,38 @@ class MessagesService(
                 )
             )
         }
+    }
+
+    private suspend fun confirmFromSentFolder(id: String, phone: String): Boolean {
+        // A delivery broadcast can race both the send callback and the provider
+        // commit. Keep the wait well inside the receiver's goAsync budget.
+        val delays = longArrayOf(0L, 250L, 750L)
+        for ((attempt, waitMs) in delays.withIndex()) {
+            if (waitMs > 0) delay(waitMs)
+            val row = dao.get(id) ?: return false
+            val recipient = row.recipients.singleOrNull { it.phoneNumber == phone } ?: return false
+            val message = row.message
+            if (!message.withDeliveryReport || message.isEncrypted) return false
+            if (recipient.state == ProcessingState.Pending) continue
+            if (recipient.state != ProcessingState.Sent && recipient.state != ProcessingState.Processed) return false
+            val body = message.textContent?.text?.takeIf { it.isNotBlank() } ?: return false
+            val processedAt = dao.recipientProcessedAt(id, phone) ?: continue
+            val result = try {
+                sentSmsLookup.find(phone, body, processedAt, message.simNumber)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                // Permission may be revoked or the provider may reject the query.
+                SentSmsLookup.Result.Unavailable
+            }
+            if (result == SentSmsLookup.Result.Pending && attempt < delays.lastIndex) continue
+            logsService.insert(
+                LogEntry.Priority.INFO, MODULE_NAME, "Delivery report fallback",
+                mapOf("result" to result.name)
+            )
+            return result == SentSmsLookup.Result.Complete
+        }
+        return false
     }
 
     suspend fun truncateLog() {
